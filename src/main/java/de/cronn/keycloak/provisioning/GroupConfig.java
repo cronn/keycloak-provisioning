@@ -1,7 +1,6 @@
 package de.cronn.keycloak.provisioning;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,19 +37,10 @@ public record GroupConfig(
     Validate.notBlank(name, "group name must not be blank");
     // Keycloak joins a path with "/" without escaping it, so such a group's path is ambiguous.
     Validate.isTrue(!name.contains("/"), "group name must not contain '/', but was '%s'", name);
-    attributes = copyOfListMap(attributes);
-    clientRoles = copyOfListMap(clientRoles);
-    realmRoles = realmRoles == null ? List.of() : List.copyOf(realmRoles);
-    subGroups = subGroups == null ? List.of() : List.copyOf(subGroups);
-  }
-
-  private static Map<String, List<String>> copyOfListMap(Map<String, List<String>> map) {
-    if (map == null) {
-      return Map.of();
-    }
-    Map<String, List<String>> copy = new LinkedHashMap<>();
-    map.forEach((key, values) -> copy.put(key, List.copyOf(values)));
-    return Collections.unmodifiableMap(copy);
+    attributes = ConfigCollections.copyOf(attributes);
+    clientRoles = ConfigCollections.distinctValues(clientRoles);
+    realmRoles = ConfigCollections.distinct(realmRoles);
+    subGroups = ConfigCollections.copyOf(subGroups);
   }
 
   /**
