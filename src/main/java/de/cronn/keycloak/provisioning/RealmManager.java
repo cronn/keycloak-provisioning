@@ -591,6 +591,19 @@ public class RealmManager {
   }
 
   /**
+   * Provisions the prefixed realm roles and the prefixed roles of every managed client, the latter
+   * keyed by client id; a managed client missing from the map loses its managed roles. Roles are
+   * matched by name, so a renamed one is recreated and loses its assignments.
+   *
+   * <p>The declared composites are a role's full set of direct composites. They may name roles of
+   * the same call, in any order, and unmanaged roles that exist. Provision the clients first.
+   */
+  public ProvisioningResult provisionManagedRoles(
+      List<RoleConfig> realmRoles, Map<String, List<RoleConfig>> clientRoles) {
+    return new RoleProvisioning(this, changes()).provision(realmRoles, clientRoles);
+  }
+
+  /**
    * Provisions the groups carrying the configured prefix, at every level of the tree. A group
    * without the prefix is never touched, nor is anything below it; one created by hand under a
    * managed group survives, unless that group is deleted, which takes its whole subtree with it.

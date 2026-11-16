@@ -1,0 +1,13 @@
+{
+  "legacy" : [ {
+    "attributes" : null,
+    "clientRole" : true,
+    "composite" : false,
+    "composites" : null,
+    "containerId" : "[containerId]",
+    "description" : null,
+    "id" : "[id]",
+    "name" : "use",
+    "scopeParamRequired" : null
+  } ]
+}
