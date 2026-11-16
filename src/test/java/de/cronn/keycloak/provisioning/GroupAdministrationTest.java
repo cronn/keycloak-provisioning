@@ -350,6 +350,22 @@ class GroupAdministrationTest extends SharedKeycloakTest {
   }
 
   @Test
+  void refusesToChangeTheMembershipsOfAManagedUser() {
+    String acme =
+        fromAdministration(groups -> groups.createGroup(GroupConfig.builder("Acme").build()));
+    String managed = createUser("system-alice");
+
+    assertThatThrownBy(() -> withAdministration(groups -> groups.addMember(acme, managed)))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessageContaining("system-alice")
+        .hasMessageContaining("managed by provisioning");
+    realm().users().get(managed).joinGroup(acme);
+    assertThatThrownBy(() -> withAdministration(groups -> groups.removeMember(acme, managed)))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessageContaining("managed by provisioning");
+  }
+
+  @Test
   void refusesToAddAMemberTwiceOrRemoveANonMember() {
     String acme =
         fromAdministration(groups -> groups.createGroup(GroupConfig.builder("Acme").build()));

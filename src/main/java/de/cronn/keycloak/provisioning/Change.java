@@ -5,8 +5,9 @@ package de.cronn.keycloak.provisioning;
  *
  * @param target the kind of object that changed
  * @param name the changed object's identifier: client id, scope or flow alias, username, ...
- * @param parent the client, client scope or flow the object belongs to, or the path of its parent
- *     group; {@code null} for a top-level object
+ * @param parent the client, client scope or flow the object belongs to, the path of its parent
+ *     group, or the user a role is mapped to; {@code null} for a top-level object. A client role is
+ *     named {@code <clientId>:<role>} wherever it is not the changed object itself.
  * @param type whether the object was added, updated or removed
  * @param diff the masked JSON diff of an {@link Type#UPDATED} object, otherwise {@code null}
  */
@@ -58,6 +59,10 @@ public record Change(Target target, String name, String parent, Type type, Strin
     GROUP_MEMBER("group member"),
     /** A user. */
     USER("user"),
+    /** A realm role mapped to a user. */
+    USER_REALM_ROLE("user realm role mapping"),
+    /** Named {@code <clientId>:<role>}. */
+    USER_CLIENT_ROLE("user client role mapping"),
     /** A user's password. */
     PASSWORD("password"),
     /** A permanent administrator user. */
