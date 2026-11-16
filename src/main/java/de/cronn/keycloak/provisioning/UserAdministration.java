@@ -19,7 +19,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Creates, changes and deletes users on demand, e.g. while the application runs. Only users outside
  * the managed namespace can be written. Memberships are granted through {@link
- * GroupAdministration}.
+ * GroupAdministration}, roles through {@link RoleAdministration}.
  *
  * <p>Every write is strict: creating a user that exists, or changing one that does not, fails
  * rather than falling back to the other. Usernames and emails have to be lower-case — see {@link
@@ -143,7 +143,8 @@ public final class UserAdministration {
     UserFields.requireNoMembershipsDeclared(user);
   }
 
-  private UserRepresentation getChangeableUser(String userId) {
+  /** Neither managed nor a client's service account. */
+  UserRepresentation getChangeableUser(String userId) {
     Validate.notBlank(userId, "user id must not be blank");
     UserResource userResource = realmManager.getUserResource(userId);
     UserRepresentation user;

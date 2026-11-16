@@ -1,0 +1,34 @@
+{
+  "legacy" : [ {
+    "attributes" : null,
+    "clientRole" : true,
+    "composite" : false,
+    "composites" : null,
+    "containerId" : "[containerId]",
+    "description" : null,
+    "id" : "[id]",
+    "name" : "buy",
+    "scopeParamRequired" : null
+  }, {
+    "attributes" : null,
+    "clientRole" : true,
+    "composite" : false,
+    "composites" : null,
+    "containerId" : "[containerId]",
+    "description" : null,
+    "id" : "[id]",
+    "name" : "use",
+    "scopeParamRequired" : null
+  } ],
+  "system-api" : [ {
+    "attributes" : null,
+    "clientRole" : true,
+    "composite" : false,
+    "composites" : null,
+    "containerId" : "[containerId]",
+    "description" : null,
+    "id" : "[id]",
+    "name" : "buy",
+    "scopeParamRequired" : null
+  } ]
+}

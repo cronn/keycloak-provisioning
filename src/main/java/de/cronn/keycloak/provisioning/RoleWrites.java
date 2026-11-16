@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import org.keycloak.admin.client.resource.ClientsResource;
 import org.keycloak.admin.client.resource.RoleByIdResource;
 import org.keycloak.admin.client.resource.RolesResource;
 import org.keycloak.representations.idm.ClientRepresentation;
@@ -23,8 +24,7 @@ import org.keycloak.representations.idm.RoleRepresentation;
  * administration of unmanaged ones, which differ in which side of the fence a name has to be on and
  * in what they validate around these writes.
  *
- * <p>Roles are read per container on first use and kept, together with those created through this
- * instance, so a composite resolves by name without another request.
+ * <p>What it reads is kept for its lifetime.
  */
 final class RoleWrites {
 
@@ -34,6 +34,7 @@ final class RoleWrites {
   private final Changes changes;
   private final Map<String, ClientRepresentation> clientsByClientId = new LinkedHashMap<>();
   private final Map<String, String> clientIdsByUuid = new LinkedHashMap<>();
+  private boolean allClientsRead;
   private final Set<String> containersRead = new HashSet<>();
   private final Map<RoleRef, RoleRepresentation> rolesByRef = new LinkedHashMap<>();
 
@@ -42,28 +43,37 @@ final class RoleWrites {
     this.naming = realmManager.naming();
     this.managed = managed;
     this.changes = changes;
-    realmManager
-        .getRealmResource()
-        .clients()
-        .findAll()
-        .forEach(
-            client -> {
-              clientsByClientId.put(client.getClientId(), client);
-              clientIdsByUuid.put(client.getId(), client.getClientId());
-            });
   }
 
   Changes changes() {
     return changes;
   }
 
+  /** All clients of the realm, read in one request on first use. */
   Collection<ClientRepresentation> clients() {
+    if (!allClientsRead) {
+      clientsResource().findAll().forEach(this::remember);
+      allClientsRead = true;
+    }
     return clientsByClientId.values();
   }
 
   /** {@code null} if the realm has no such client. */
   ClientRepresentation client(String clientId) {
-    return clientsByClientId.get(clientId);
+    ClientRepresentation known = clientsByClientId.get(clientId);
+    if (known != null || allClientsRead) {
+      return known;
+    }
+    return clientsResource().findByClientId(clientId).stream()
+        .findFirst()
+        .map(this::remember)
+        .orElse(null);
+  }
+
+  private ClientRepresentation remember(ClientRepresentation client) {
+    clientsByClientId.put(client.getClientId(), client);
+    clientIdsByUuid.put(client.getId(), client.getClientId());
+    return client;
   }
 
   /**
@@ -100,10 +110,22 @@ final class RoleWrites {
         .toList();
   }
 
-  /** {@code null} if there is no such role. Its client has to exist. */
+  /**
+   * {@code null} if there is no such role. Its client has to exist. Read by name unless its
+   * container has been listed already.
+   */
   RoleRepresentation lookup(RoleRef ref) {
-    readRoles(ref.clientId());
-    return rolesByRef.get(ref);
+    RoleRepresentation known = rolesByRef.get(ref);
+    if (known != null || containersRead.contains(containerKey(ref.clientId()))) {
+      return known;
+    }
+    return RoleMappings.findRole(rolesResource(ref.clientId()), ref.name())
+        .map(
+            role -> {
+              rolesByRef.put(ref, role);
+              return role;
+            })
+        .orElse(null);
   }
 
   RoleRepresentation resolveComposite(RoleRef owner, RoleRef composite) {
@@ -202,10 +224,16 @@ final class RoleWrites {
   /** A client role's container is its client's internal id. */
   RoleRef refOf(RoleRepresentation role) {
     return new RoleRef(
-        Boolean.TRUE.equals(role.getClientRole())
-            ? clientIdsByUuid.get(role.getContainerId())
-            : null,
+        Boolean.TRUE.equals(role.getClientRole()) ? clientIdOf(role.getContainerId()) : null,
         role.getName());
+  }
+
+  private String clientIdOf(String uuid) {
+    String known = clientIdsByUuid.get(uuid);
+    if (known != null) {
+      return known;
+    }
+    return remember(clientsResource().get(uuid).toRepresentation()).getClientId();
   }
 
   static Set<RoleRef> composites(RoleConfig role) {
@@ -222,7 +250,7 @@ final class RoleWrites {
 
   /** In full: the brief listing leaves out the attributes, so drift in them would go unseen. */
   private void readRoles(String clientId) {
-    if (!containersRead.add(clientId == null ? "" : clientId)) {
+    if (!containersRead.add(containerKey(clientId))) {
       return;
     }
     rolesResource(clientId)
@@ -230,14 +258,18 @@ final class RoleWrites {
         .forEach(role -> rolesByRef.putIfAbsent(new RoleRef(clientId, role.getName()), role));
   }
 
+  private static String containerKey(String clientId) {
+    return clientId == null ? "" : clientId;
+  }
+
   RolesResource rolesResource(String clientId) {
     return clientId == null
         ? realmManager.getRealmResource().roles()
-        : realmManager
-            .getRealmResource()
-            .clients()
-            .get(clientsByClientId.get(clientId).getId())
-            .roles();
+        : clientsResource().get(client(clientId).getId()).roles();
+  }
+
+  private ClientsResource clientsResource() {
+    return realmManager.getRealmResource().clients();
   }
 
   RoleByIdResource rolesById() {
