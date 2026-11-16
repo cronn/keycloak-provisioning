@@ -120,6 +120,9 @@ differently depending on where it is sent:
 - Deleting a role removes it from composites, user mappings and role scopes. Deleting a client
   removes its roles from composites and from other clients' role scopes. Role names are case-sensitive, and the same name may exist in the realm
   and in several clients.
+- With `fullScopeAllowed=false` a token carries no realm role at all until the client is scoped for
+  one. The scope is expanded through composites, and a client's own roles are always in it, again
+  with everything they include.
 
 ## Tests
 

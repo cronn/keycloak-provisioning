@@ -341,6 +341,7 @@ public interface KeycloakTestTraits extends JUnit5ValidationFileAssertions {
     validateUserProfile(realmManager);
     validateClientScopes(realmManager);
     validateClients(realmManager);
+    validateRoleScopeMappings(realmManager);
     validateServiceAccountUsers(realmManager);
     validateIdentityProviders(realmManager);
   }
@@ -513,6 +514,30 @@ public interface KeycloakTestTraits extends JUnit5ValidationFileAssertions {
     assertWithJsonFileWithSuffix(rolesByClientId, idReplacer, "clientRoles");
   }
 
+  /**
+   * The realm and client roles each client is scoped for, by client id. Clients without any are
+   * left out.
+   */
+  default void validateRoleScopeMappings(RealmManager realmManager) {
+    Map<String, RoleNames> scopesByClientId = new TreeMap<>();
+    for (ClientRepresentation client : realmManager.getRealmResource().clients().findAll()) {
+      MappingsRepresentation mappings =
+          realmManager.getRealmResource().clients().get(client.getId()).getScopeMappings().getAll();
+      Map<String, List<String>> clientRoles = new TreeMap<>();
+      if (mappings.getClientMappings() != null) {
+        mappings
+            .getClientMappings()
+            .forEach(
+                (clientId, mapped) -> clientRoles.put(clientId, sortedNames(mapped.getMappings())));
+      }
+      RoleNames scope = new RoleNames(sortedNames(mappings.getRealmMappings()), clientRoles);
+      if (!scope.realm().isEmpty() || !scope.client().isEmpty()) {
+        scopesByClientId.put(client.getClientId(), scope);
+      }
+    }
+    assertWithJsonFileWithSuffix(scopesByClientId, idReplacer, "roleScopeMappings");
+  }
+
   default void validateGroups(RealmManager realmManager) {
     List<GroupRepresentation> sortedGroups =
         withSubGroupsAndRoles(
@@ -549,6 +574,9 @@ public interface KeycloakTestTraits extends JUnit5ValidationFileAssertions {
   }
 
   String keycloakUrl();
+
+  /** Realm role names, and client role names by client id. */
+  record RoleNames(List<String> realm, Map<String, List<String>> client) {}
 
   record FlowWithExecutions(
       AuthenticationFlowRepresentation flow,

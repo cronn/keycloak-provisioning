@@ -5,10 +5,8 @@ package de.cronn.keycloak.provisioning;
  *
  * @param target the kind of object that changed
  * @param name the changed object's identifier: client id, scope or flow alias, username, ...
- * @param parent the client, client scope or flow the object belongs to, the path of its parent
- *     group, the role a composite belongs to, or the user a role is mapped to; {@code null} for a
- *     top-level object. A client role is named {@code <clientId>:<role>} wherever it is not the
- *     changed object itself.
+ * @param parent what the object belongs to, {@code null} at the top level. Client roles appear as
+ *     {@code <clientId>:<role>}.
  * @param type whether the object was added, updated or removed
  * @param diff the masked JSON diff of an {@link Type#UPDATED} object, otherwise {@code null}
  */
@@ -54,7 +52,7 @@ public record Change(Target target, String name, String parent, Type type, Strin
     GROUP("group"),
     /** A realm role mapped to a group. */
     GROUP_REALM_ROLE("group realm role mapping"),
-    /** Named {@code <clientId>:<role>}. */
+    /** A client role mapped to a group. */
     GROUP_CLIENT_ROLE("group client role mapping"),
     /** A user's membership in a group. */
     GROUP_MEMBER("group member"),
@@ -62,14 +60,18 @@ public record Change(Target target, String name, String parent, Type type, Strin
     ROLE("role"),
     /** A realm role that is a composite of a role. */
     ROLE_REALM_COMPOSITE("role realm composite"),
-    /** Named {@code <clientId>:<role>}. */
+    /** A client role that is a composite of a role. */
     ROLE_CLIENT_COMPOSITE("role client composite"),
     /** A user. */
     USER("user"),
     /** A realm role mapped to a user. */
     USER_REALM_ROLE("user realm role mapping"),
-    /** Named {@code <clientId>:<role>}. */
+    /** A client role mapped to a user. */
     USER_CLIENT_ROLE("user client role mapping"),
+    /** A realm role in a client's scope. */
+    SCOPE_REALM_ROLE("realm role scope mapping"),
+    /** A client role in a client's scope. */
+    SCOPE_CLIENT_ROLE("client role scope mapping"),
     /** A user's password. */
     PASSWORD("password"),
     /** A permanent administrator user. */

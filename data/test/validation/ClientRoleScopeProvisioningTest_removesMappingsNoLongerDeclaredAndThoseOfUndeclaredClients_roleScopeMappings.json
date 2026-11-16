@@ -1,0 +1,12 @@
+{
+  "account-console" : {
+    "client" : {
+      "account" : [ "manage-account", "view-groups" ]
+    },
+    "realm" : [ ]
+  },
+  "system-app" : {
+    "client" : { },
+    "realm" : [ "[System] Employee" ]
+  }
+}
