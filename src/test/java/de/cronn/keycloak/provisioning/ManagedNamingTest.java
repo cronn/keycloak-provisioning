@@ -16,14 +16,14 @@ class ManagedNamingTest {
   @Test
   void prefixesEachKindOfName() {
     assertThat(naming.clientId("web").value()).isEqualTo("system-web");
-    assertThat(naming.roleName("admin").value()).isEqualTo("system-admin");
+    assertThat(naming.roleName("admin").value()).isEqualTo("[System] admin");
     assertThat(naming.groupName("Editors").value()).isEqualTo("[System] Editors");
   }
 
-  /** Group names are shown in the admin console, where a technical prefix reads badly. */
   @Test
-  void usesAReadablePrefixForGroups() {
+  void usesAReadablePrefixForGroupsAndRoles() {
     assertThat(naming.groupName("Editors").value()).doesNotStartWith("system-");
+    assertThat(naming.roleName("Editor").value()).doesNotStartWith("system-");
   }
 
   @Test
@@ -41,7 +41,8 @@ class ManagedNamingTest {
     assertThat(naming.isManaged(client("web"))).isFalse();
     assertThat(naming.isManaged(group("[System] Editors"))).isTrue();
     assertThat(naming.isManaged(group("Editors"))).isFalse();
-    assertThat(naming.isManaged(role("system-admin"))).isTrue();
+    assertThat(naming.isManaged(role("[System] admin"))).isTrue();
+    assertThat(naming.isManaged(role("system-admin"))).isFalse();
     assertThat(naming.isManaged(role("admin"))).isFalse();
   }
 
