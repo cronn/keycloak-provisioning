@@ -697,8 +697,34 @@ users.resetPassword(userId, initialPassword, true);
 
 `updateUser` takes the user's full desired state, like provisioning does: a field left `null` gets
 the value of a newly created user, so an undeclared `enabled` disables the account. Memberships go
-through `GroupAdministration`; a user declaring `groups` or roles is refused, since Keycloak would
-ignore them. A client's service account cannot be changed or deleted on its own.
+through `GroupAdministration` and roles through `RoleAdministration`; a user declaring `groups` or
+roles is refused, since Keycloak ignores the roles on create and the groups on update. A client's
+service account cannot be changed or deleted on its own.
+
+### 🎭 On-demand roles
+
+```java
+RoleAdministration roles = new RoleAdministration(realmManager);
+
+String customer =
+    roles.createRealmRole(
+        RoleConfig.builder("customer").realmComposites(naming.roleName("Reader").value()).build());
+roles.createClientRole("billing", RoleConfig.builder("pay").build());
+roles.grantRole(customer, userId);
+```
+
+`updateRole` matches a role by its id, so a new name renames it and its grants stay. The declared
+composites are its full set. Composites and grants are references, so they may name managed roles
+as well.
+
+Keycloak's own roles — `offline_access`, `uma_authorization`, the realm's default role, a client's
+`uma_protection` — are refused, and so are the roles of Keycloak's own clients and of the
+provisioning client. A managed client may get unprefixed roles on demand: provisioning only owns
+its prefixed ones.
+
+`grantRole` and `revokeRole` write a user's direct mappings. A managed user is refused, since
+provisioning brings its roles to the declared ones, and so is a client's service account. A role
+the user holds through a group or a composite is unaffected by `revokeRole`.
 
 ### 🔌 On-demand clients and client scopes
 

@@ -8,6 +8,9 @@ import org.keycloak.representations.idm.UserRepresentation;
 /** Validation shared by everything that creates users from configuration. */
 public final class UserFields {
 
+  private static final String GROUPS = "Grant memberships through GroupAdministration instead.";
+  private static final String ROLES = "Grant roles through RoleAdministration instead.";
+
   private UserFields() {}
 
   /**
@@ -34,25 +37,23 @@ public final class UserFields {
     return email == null ? null : requireLowerCase("email", email);
   }
 
-  /**
-   * Keycloak ignores all three on creation, so a declaration would look applied while nothing was
-   * granted.
-   */
+  /** Keycloak ignores the roles on creation and the groups on an update. */
   static void requireNoMembershipsDeclared(UserRepresentation user) {
-    requireNotDeclared(user.getUsername(), "realmRoles", user.getRealmRoles());
-    requireNotDeclared(user.getUsername(), "clientRoles", user.getClientRoles());
-    requireNotDeclared(user.getUsername(), "groups", user.getGroups());
+    requireNotDeclared(user.getUsername(), "realmRoles", user.getRealmRoles(), ROLES);
+    requireNotDeclared(user.getUsername(), "clientRoles", user.getClientRoles(), ROLES);
+    requireNotDeclared(user.getUsername(), "groups", user.getGroups(), GROUPS);
   }
 
-  private static void requireNotDeclared(String username, String what, Object value) {
+  private static void requireNotDeclared(
+      String username, String what, Object value, String instead) {
     if (value != null) {
       throw new KeycloakException(
           "User '"
               + username
               + "' declares "
               + what
-              + ", which are not applied from a user. Grant memberships through"
-              + " GroupAdministration instead.");
+              + ", which are not applied from a user. "
+              + instead);
     }
   }
 
