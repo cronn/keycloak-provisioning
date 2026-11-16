@@ -2,30 +2,20 @@ package de.cronn.keycloak.provisioning;
 
 import de.cronn.keycloak.provisioning.Change.Target;
 import de.cronn.keycloak.provisioning.ManagedNaming.ManagedEntity;
-import de.cronn.keycloak.provisioning.differ.AbstractDiffer;
 import de.cronn.keycloak.provisioning.differ.GroupRepresentationDiffer;
 import de.cronn.keycloak.provisioning.differ.ToUpdate;
-import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Response;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.Validate;
 import org.keycloak.admin.client.CreatedResponseUtil;
 import org.keycloak.admin.client.resource.GroupResource;
-import org.keycloak.admin.client.resource.RoleScopeResource;
-import org.keycloak.admin.client.resource.RolesResource;
-import org.keycloak.representations.idm.ClientMappingsRepresentation;
-import org.keycloak.representations.idm.ClientRepresentation;
 import org.keycloak.representations.idm.GroupRepresentation;
-import org.keycloak.representations.idm.MappingsRepresentation;
-import org.keycloak.representations.idm.RoleRepresentation;
 
 /**
  * Writes group trees and their role mappings. Shared by the provisioning of managed groups and the
@@ -37,8 +27,7 @@ final class GroupTrees {
   private final RealmManager realmManager;
   private final boolean managed;
   private final Changes changes;
-  private final Map<String, RoleRepresentation> declaredRealmRolesByName = new LinkedHashMap<>();
-  private final Map<String, DeclaredClient> declaredClientsByClientId = new LinkedHashMap<>();
+  private final RoleMappings roleMappings;
 
   /** Validates every name and resolves every declared role, before the caller's first write. */
   GroupTrees(
@@ -50,6 +39,8 @@ final class GroupTrees {
     this.realmManager = realmManager;
     this.managed = managed;
     this.changes = changes;
+    this.roleMappings =
+        new RoleMappings(realmManager, changes, Target.GROUP_REALM_ROLE, Target.GROUP_CLIENT_ROLE);
     assertNames(groups, parentPath);
     resolveDeclaredRoles(groups, parentPath);
   }
@@ -110,65 +101,11 @@ final class GroupTrees {
   }
 
   void provisionRoles(GroupResource groupResource, boolean isNew, GroupConfig group, String path) {
-    MappingsRepresentation mapped =
-        isNew ? new MappingsRepresentation() : groupResource.roles().getAll();
-    provisionRoleMappings(
-        mapped.getRealmMappings(),
-        group.realmRoles(),
-        declaredRealmRolesByName::get,
-        groupResource.roles().realmLevel(),
-        Target.GROUP_REALM_ROLE,
-        UnaryOperator.identity(),
-        path);
-
-    Map<String, ClientMappingsRepresentation> mappedByClientId =
-        mapped.getClientMappings() == null ? Map.of() : mapped.getClientMappings();
-    Set<String> clientIds = new LinkedHashSet<>(mappedByClientId.keySet());
-    clientIds.addAll(group.clientRoles().keySet());
-    for (String clientId : clientIds) {
-      ClientMappingsRepresentation mappedForClient = mappedByClientId.get(clientId);
-      String clientUuid =
-          mappedForClient != null
-              ? mappedForClient.getId()
-              : declaredClientsByClientId.get(clientId).uuid();
-      provisionRoleMappings(
-          mappedForClient == null ? null : mappedForClient.getMappings(),
-          group.clientRoles().getOrDefault(clientId, List.of()),
-          roleName -> declaredClientsByClientId.get(clientId).rolesByName().get(roleName),
-          groupResource.roles().clientLevel(clientUuid),
-          Target.GROUP_CLIENT_ROLE,
-          roleName -> clientId + ":" + roleName,
-          path);
-    }
+    roleMappings.provision(groupResource.roles(), isNew, roles(group), path, role -> false);
   }
 
-  private void provisionRoleMappings(
-      List<RoleRepresentation> mapped,
-      List<String> declared,
-      Function<String, RoleRepresentation> resolveDeclared,
-      RoleScopeResource scope,
-      Target target,
-      UnaryOperator<String> changeName,
-      String path) {
-    List<RoleRepresentation> mappedOrEmpty = mapped == null ? List.of() : mapped;
-    AbstractDiffer<String> differ =
-        new AbstractDiffer<>(
-            mappedOrEmpty.stream().map(RoleRepresentation::getName).toList(), declared);
-
-    List<RoleRepresentation> toRemove =
-        mappedOrEmpty.stream()
-            .filter(role -> differ.getElementsToDelete().contains(role.getName()))
-            .toList();
-    if (!toRemove.isEmpty()) {
-      toRemove.forEach(role -> changes.removed(target, changeName.apply(role.getName()), path));
-      scope.remove(toRemove);
-    }
-    List<RoleRepresentation> toAdd =
-        differ.getElementsToAdd().stream().map(resolveDeclared).toList();
-    if (!toAdd.isEmpty()) {
-      toAdd.forEach(role -> changes.added(target, changeName.apply(role.getName()), path));
-      scope.add(toAdd);
-    }
+  private static Set<RoleRef> roles(GroupConfig group) {
+    return RoleRef.of(group.realmRoles(), group.clientRoles());
   }
 
   static GroupRepresentation toRepresentation(GroupConfig config) {
@@ -223,75 +160,8 @@ final class GroupTrees {
   private void resolveDeclaredRoles(List<GroupConfig> groups, String parentPath) {
     for (GroupConfig group : groups) {
       String path = path(parentPath, group.name());
-      for (String roleName : group.realmRoles()) {
-        declaredRealmRolesByName.computeIfAbsent(
-            roleName,
-            name ->
-                findRole(realmManager.getRealmResource().roles(), name)
-                    .orElseThrow(
-                        () ->
-                            new KeycloakException(
-                                "Group '"
-                                    + path
-                                    + "' declares realm role '"
-                                    + name
-                                    + "', which does not exist")));
-      }
-      group
-          .clientRoles()
-          .forEach((clientId, roleNames) -> resolveClientRoles(clientId, roleNames, path));
+      roleMappings.resolve("Group '" + path + "'", roles(group));
       resolveDeclaredRoles(group.subGroups(), path);
     }
   }
-
-  private void resolveClientRoles(String clientId, List<String> roleNames, String path) {
-    DeclaredClient client =
-        declaredClientsByClientId.computeIfAbsent(
-            clientId, id -> new DeclaredClient(findClientUuid(id, path), new LinkedHashMap<>()));
-    for (String roleName : roleNames) {
-      client
-          .rolesByName()
-          .computeIfAbsent(
-              roleName,
-              name ->
-                  findRole(
-                          realmManager.getRealmResource().clients().get(client.uuid()).roles(),
-                          name)
-                      .orElseThrow(
-                          () ->
-                              new KeycloakException(
-                                  "Group '"
-                                      + path
-                                      + "' declares role '"
-                                      + name
-                                      + "' of client '"
-                                      + clientId
-                                      + "', which does not exist")));
-    }
-  }
-
-  private String findClientUuid(String clientId, String path) {
-    return realmManager.getRealmResource().clients().findByClientId(clientId).stream()
-        .findFirst()
-        .map(ClientRepresentation::getId)
-        .orElseThrow(
-            () ->
-                new KeycloakException(
-                    "Group '"
-                        + path
-                        + "' declares roles of client '"
-                        + clientId
-                        + "', which does not exist"));
-  }
-
-  private static Optional<RoleRepresentation> findRole(RolesResource roles, String name) {
-    try {
-      return Optional.of(roles.get(name).toRepresentation());
-    } catch (NotFoundException e) {
-      return Optional.empty();
-    }
-  }
-
-  /** A client whose roles the groups declare, with those roles resolved by name. */
-  private record DeclaredClient(String uuid, Map<String, RoleRepresentation> rolesByName) {}
 }
