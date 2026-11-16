@@ -205,8 +205,9 @@ differ per project, as does the order they have to be created in, so you provisi
 **Provision the realm first.** Creating it refreshes the access token, which the admin client
 issued before your realm existed and which does not cover it yet. Provisioning content into a realm
 that does not exist fails with a bare `NotFoundException` from the admin client, which does not say
-which realm is missing. Two more orderings are forced by Keycloak: roles before anything
-referencing them by name, and client scopes before the clients that assign them.
+which realm is missing. The rest of the order is forced by Keycloak: client scopes before the
+clients that assign them, clients before their roles, and roles before anything referencing them
+by name. That makes client scopes, clients, roles, groups, users.
 
 Creating a realm makes Keycloak add a bearer-only `<realm>-realm` client **to the master realm**.
 That is stock Keycloak behaviour, not this library, but it will show up as unexpected churn if you
@@ -351,6 +352,7 @@ connection is opened.
 | `provisionRequiredActions` | unregisters every required action not in the list — an empty list means "not declared" here, so Keycloak's own are left alone |
 | `provisionBuiltInClients` | resets every client Keycloak provides that is not in the list to its hardened default, which for `broker` and `admin-cli` means disabled |
 | `provisionManagedClientScopes` | deletes every client scope whose name carries the prefix and is not in the list                                                          |
+| `provisionManagedRoles` | deletes every realm role whose name carries the prefix and is not in the list, and every such role of a managed client; replaces the composites of the declared ones |
 | `provisionManagedGroups` | deletes every group whose name carries the prefix and is not in the list, at every level of the tree                               |
 | `provisionManagedUsers` | deletes every user whose username carries the prefix and is not in the list; replaces the direct role mappings of the declared ones |
 
@@ -487,6 +489,47 @@ with no default scopes either, and its tokens carry neither `preferred_username`
 while login still succeeds, which makes the omission easy to miss. `provisionManagedClients` rejects
 a half-declared client rather than letting that happen.
 
+### 🎭 Roles
+
+Realm roles and the roles of managed clients are declared together, because a composite may point
+from either kind to the other:
+
+```java
+ManagedNaming naming = ManagedNaming.standard();
+String admin = naming.roleName("Admin").value();      // "[System] Admin"
+String employee = naming.roleName("Employee").value();
+
+realmManager.provisionManagedRoles(
+    List.of(
+        RoleConfig.builder(admin)
+            .description("Everything an employee can do, and the settings")
+            .realmComposites(employee)
+            .clientComposites("system-api", naming.roleName("manage").value())
+            .build(),
+        RoleConfig.builder(employee).realmComposites("offline_access").build()),
+    Map.of("system-api", List.of(RoleConfig.builder(naming.roleName("manage").value()).build())));
+```
+
+The map holds the roles of each managed client by its client id.
+
+Every role is written before any composite, so the order of the declarations does not matter. A
+role's declared composites are its full set of direct composites; they may name managed roles of
+the same call and unmanaged roles that exist, such as `offline_access` or another client's roles. A
+managed role that is not declared cannot be a composite, since the same run deletes it, and neither
+can a cycle — Keycloak accepts one, even a role including itself.
+
+Client roles are provisioned only on managed clients, and there too only those carrying the prefix:
+roles added by hand stay, as does `uma_protection`, which Keycloak gives a client with authorization
+services. A managed client missing from the map loses its managed roles.
+
+> [!WARNING]
+> Roles are matched by name. Renaming one deletes it and creates a new one, and Keycloak removes
+> the old one from every user, group, composite and role scope it was assigned to — including
+> assignments an administrator made by hand. Deleting a managed client takes its roles with it.
+
+Grant the roles to provisioned users with `realmRoles` and `clientRoles` (see [Users](#-users)),
+and to groups with `GroupConfig`.
+
 ### 👪 Groups
 
 Groups are declared as a tree with `GroupConfig`. Every group carries the prefix, sub-groups
@@ -573,7 +616,7 @@ keeps it away from anything you did not provision.
 > provisioned under the old prefix and pulls unrelated objects into scope for deletion.
 
 > [!WARNING]
-> The prefix fences clients, client scopes, groups and users — **not flows**. `provisionFlows` is
+> The prefix fences clients, client scopes, roles, groups and users — **not flows**. `provisionFlows` is
 > bounded by Keycloak's own built-in flag, so every flow it did not create is in scope, including
 > ones made by hand in the admin console.
 
@@ -709,6 +752,10 @@ client scopes.
 
 `validateGroups` writes the whole group tree, each group with its realm and client role mappings,
 and a second file with the members of every group, keyed by its path.
+
+`validateRealmRoles` writes the realm roles with their attributes and their realm and client
+composites, `validateClientRoles` the roles of every client but Keycloak's own. `validateUsers`
+includes each user's direct realm and client role mappings.
 
 Properties are serialized in alphabetical order; override `jsonMapper()` if you are migrating files
 written with a different ordering.

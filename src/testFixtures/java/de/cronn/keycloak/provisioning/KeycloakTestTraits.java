@@ -21,7 +21,6 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.keycloak.admin.client.resource.ClientResource;
 import org.keycloak.admin.client.resource.IdentityProvidersResource;
-import org.keycloak.admin.client.resource.RolesResource;
 import org.keycloak.representations.idm.AuthenticationExecutionInfoRepresentation;
 import org.keycloak.representations.idm.AuthenticationFlowRepresentation;
 import org.keycloak.representations.idm.ClientRepresentation;
@@ -236,19 +235,51 @@ public interface KeycloakTestTraits extends JUnit5ValidationFileAssertions {
     return userRepresentation;
   }
 
-  static void enrichWithRealmComposites(
-      RoleRepresentation roleRepresentation, RolesResource rolesResource) {
-    if (roleRepresentation.isComposite()) {
-      RoleRepresentation.Composites composites = new RoleRepresentation.Composites();
-      Set<String> compositeRoleNames =
-          new LinkedHashSet<>(
-              rolesResource.get(roleRepresentation.getName()).getRealmRoleComposites().stream()
-                  .map(RoleRepresentation::getName)
-                  .sorted()
-                  .toList());
-      composites.setRealm(compositeRoleNames);
-      roleRepresentation.setComposites(composites);
+  /** Realm and client composites, the latter by client id. */
+  static void enrichWithComposites(
+      RoleRepresentation role, RealmManager realmManager, Map<String, String> clientIdsByUuid) {
+    // A brief listing leaves attributes unset; keep that shape for a role without any, since
+    // existing validation files were written with it.
+    if (role.getAttributes() != null && role.getAttributes().isEmpty()) {
+      role.setAttributes(null);
     }
+    if (!Boolean.TRUE.equals(role.isComposite())) {
+      return;
+    }
+    Set<RoleRepresentation> composites =
+        realmManager.getRealmResource().rolesById().getRoleComposites(role.getId());
+    RoleRepresentation.Composites names = new RoleRepresentation.Composites();
+    names.setRealm(
+        new LinkedHashSet<>(
+            sortedNames(
+                composites.stream()
+                    .filter(composite -> !Boolean.TRUE.equals(composite.getClientRole()))
+                    .toList())));
+    Map<String, List<String>> clientComposites =
+        composites.stream()
+            .filter(composite -> Boolean.TRUE.equals(composite.getClientRole()))
+            .collect(
+                Collectors.groupingBy(
+                    composite -> clientIdsByUuid.get(composite.getContainerId()),
+                    TreeMap::new,
+                    Collectors.collectingAndThen(
+                        Collectors.toList(), KeycloakTestTraits::sortedNames)));
+    names.setClient(clientComposites.isEmpty() ? null : clientComposites);
+    role.setComposites(names);
+  }
+
+  private static Map<String, String> clientIdsByUuid(RealmManager realmManager) {
+    return realmManager.getRealmResource().clients().findAll().stream()
+        .collect(Collectors.toMap(ClientRepresentation::getId, ClientRepresentation::getClientId));
+  }
+
+  private static List<RoleRepresentation> withComposites(
+      List<RoleRepresentation> roles, RealmManager realmManager) {
+    Map<String, String> clientIdsByUuid = clientIdsByUuid(realmManager);
+    return roles.stream()
+        .peek(role -> enrichWithComposites(role, realmManager, clientIdsByUuid))
+        .sorted(Comparator.comparing(RoleRepresentation::getName))
+        .toList();
   }
 
   /** Keyed by path, since sub-groups of different parents may share a name. */
@@ -303,7 +334,8 @@ public interface KeycloakTestTraits extends JUnit5ValidationFileAssertions {
 
   default void validateUpdatableKeycloakConfiguration(RealmManager realmManager) {
     validateRealm(realmManager);
-    validateRoles(realmManager);
+    validateRealmRoles(realmManager);
+    validateClientRoles(realmManager);
     validateGroups(realmManager);
     validateUsers(realmManager);
     validateUserProfile(realmManager);
@@ -455,15 +487,30 @@ public interface KeycloakTestTraits extends JUnit5ValidationFileAssertions {
     assertWithJsonFileWithSuffix(sortedUser, idReplacer.and(timestampReplacer), "users");
   }
 
-  default void validateRoles(RealmManager realmManager) {
-    RolesResource rolesResource = realmManager.getRealmResource().roles();
-    List<RoleRepresentation> sortedRoles =
-        realmManager.getRoles().stream()
-            .peek(
-                roleRepresentation -> enrichWithRealmComposites(roleRepresentation, rolesResource))
-            .sorted(Comparator.comparing(RoleRepresentation::getName))
-            .toList();
-    assertWithJsonFileWithSuffix(sortedRoles, idReplacer, "roles");
+  /** Realm roles with their attributes and composites. */
+  default void validateRealmRoles(RealmManager realmManager) {
+    assertWithJsonFileWithSuffix(
+        withComposites(realmManager.getRealmResource().roles().list(false), realmManager),
+        idReplacer,
+        "realmRoles");
+  }
+
+  /**
+   * The roles of every client but Keycloak's own, by client id. Clients without roles are left out.
+   */
+  default void validateClientRoles(RealmManager realmManager) {
+    Map<String, List<RoleRepresentation>> rolesByClientId = new TreeMap<>();
+    for (ClientRepresentation client : realmManager.getRealmResource().clients().findAll()) {
+      if (isKeycloakProvided(client)) {
+        continue;
+      }
+      List<RoleRepresentation> roles =
+          realmManager.getRealmResource().clients().get(client.getId()).roles().list(false);
+      if (!roles.isEmpty()) {
+        rolesByClientId.put(client.getClientId(), withComposites(roles, realmManager));
+      }
+    }
+    assertWithJsonFileWithSuffix(rolesByClientId, idReplacer, "clientRoles");
   }
 
   default void validateGroups(RealmManager realmManager) {

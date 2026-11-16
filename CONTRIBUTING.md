@@ -50,7 +50,8 @@ no differ reports.
 
 The fence is what keeps deletion away from objects this library did not create. `ManagedNaming`
 mints prefixed names for clients, client scopes, groups, roles and users; flows are fenced only by
-Keycloak's own built-in flag.
+Keycloak's own built-in flag. Client roles sit behind two fences: only managed clients get theirs
+provisioned, and only the prefixed ones.
 
 `RoleMappings` brings whatever Keycloak maps roles onto — a group, a user, a client's scope — to a
 declared set. Reuse it rather than writing another diff over role mappings.
@@ -106,6 +107,19 @@ differently depending on where it is sent:
   the role-mapping endpoints grant roles. Every user has the realm's default role mapped directly.
 - A user's `groups` (paths) are applied on create, but ignored on update. Creating a user also puts
   it into the realm's default groups, also when the request comes from the admin API.
+- Creating a role answers with its *name* in `Location`, not its id. The brief role listing — the
+  default — leaves out `attributes`. A role's update clears the description when sent `null` and
+  replaces the attributes as a whole, like a group's. A role's `composites` are applied on create
+  only if `composite` is `true` as well — otherwise dropped silently — and ignored on every update,
+  by name or by id. Adding a composite needs the role's id; the
+  name alone is a 404. Updating a role by id renames it and keeps its mappings; a name already taken
+  in its container is a 409.
+- Keycloak accepts composite cycles, a role including itself among them. It keeps `composite`
+  itself, and sets it back to `false` once the last composite is gone, also when that composite was
+  deleted.
+- Deleting a role removes it from composites, user mappings and role scopes. Deleting a client
+  removes its roles from composites and from other clients' role scopes. Role names are case-sensitive, and the same name may exist in the realm
+  and in several clients.
 
 ## Tests
 
@@ -150,6 +164,10 @@ Integration tests over unit tests. Write a unit test only for intricate logic is
 that makes no Keycloak call — `MasterRealmConfigTest` and `ManagedNamingTest` are the accepted
 precedents. A unit test over code that talks to Keycloak pins *our idea* of how Keycloak behaves,
 which is exactly the assumption that keeps turning out to be wrong.
+
+A declaration that contradicts itself — a blank or repeated name, settings that exclude each other
+— fails with `Validate`'s `IllegalArgumentException`. One that does not fit the realm — an unknown
+or unmanaged object, a conflict with what Keycloak holds — fails with `KeycloakException`.
 
 Prove a test fails without its fix: remove the fix, confirm the intended test fails, put it back. A
 test that passes either way pins nothing. When an existing test gets in the way, rewrite it rather

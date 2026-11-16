@@ -4,7 +4,9 @@
   "composite" : true,
   "composites" : {
     "application" : null,
-    "client" : null,
+    "client" : {
+      "master-realm" : [ "create-client", "impersonation", "manage-authorization", "manage-clients", "manage-events", "manage-identity-providers", "manage-organizations", "manage-realm", "manage-users", "query-clients", "query-groups", "query-organizations", "query-realms", "query-users", "view-authorization", "view-clients", "view-events", "view-identity-providers", "view-organizations", "view-realm", "view-users" ]
+    },
     "realm" : [ "create-realm" ]
   },
   "containerId" : "[containerId]",
@@ -28,7 +30,9 @@
   "composite" : true,
   "composites" : {
     "application" : null,
-    "client" : null,
+    "client" : {
+      "account" : [ "manage-account", "view-profile" ]
+    },
     "realm" : [ "offline_access", "uma_authorization" ]
   },
   "containerId" : "[containerId]",

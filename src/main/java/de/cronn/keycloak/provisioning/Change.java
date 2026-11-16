@@ -6,8 +6,9 @@ package de.cronn.keycloak.provisioning;
  * @param target the kind of object that changed
  * @param name the changed object's identifier: client id, scope or flow alias, username, ...
  * @param parent the client, client scope or flow the object belongs to, the path of its parent
- *     group, or the user a role is mapped to; {@code null} for a top-level object. A client role is
- *     named {@code <clientId>:<role>} wherever it is not the changed object itself.
+ *     group, the role a composite belongs to, or the user a role is mapped to; {@code null} for a
+ *     top-level object. A client role is named {@code <clientId>:<role>} wherever it is not the
+ *     changed object itself.
  * @param type whether the object was added, updated or removed
  * @param diff the masked JSON diff of an {@link Type#UPDATED} object, otherwise {@code null}
  */
@@ -57,6 +58,12 @@ public record Change(Target target, String name, String parent, Type type, Strin
     GROUP_CLIENT_ROLE("group client role mapping"),
     /** A user's membership in a group. */
     GROUP_MEMBER("group member"),
+    /** A realm role, or a client role with the client id as parent. */
+    ROLE("role"),
+    /** A realm role that is a composite of a role. */
+    ROLE_REALM_COMPOSITE("role realm composite"),
+    /** Named {@code <clientId>:<role>}. */
+    ROLE_CLIENT_COMPOSITE("role client composite"),
     /** A user. */
     USER("user"),
     /** A realm role mapped to a user. */

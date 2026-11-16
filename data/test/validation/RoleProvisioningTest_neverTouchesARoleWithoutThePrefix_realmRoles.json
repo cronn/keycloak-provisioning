@@ -1,0 +1,47 @@
+[ {
+  "attributes" : null,
+  "clientRole" : false,
+  "composite" : true,
+  "composites" : {
+    "application" : null,
+    "client" : {
+      "account" : [ "manage-account", "view-profile" ]
+    },
+    "realm" : [ "offline_access", "uma_authorization" ]
+  },
+  "containerId" : "[containerId]",
+  "description" : "${role_default-roles}",
+  "id" : "[id]",
+  "name" : "default-roles-test",
+  "scopeParamRequired" : null
+}, {
+  "attributes" : null,
+  "clientRole" : false,
+  "composite" : false,
+  "composites" : null,
+  "containerId" : "[containerId]",
+  "description" : "${role_offline-access}",
+  "id" : "[id]",
+  "name" : "offline_access",
+  "scopeParamRequired" : null
+}, {
+  "attributes" : null,
+  "clientRole" : false,
+  "composite" : false,
+  "composites" : null,
+  "containerId" : "[containerId]",
+  "description" : null,
+  "id" : "[id]",
+  "name" : "reader",
+  "scopeParamRequired" : null
+}, {
+  "attributes" : null,
+  "clientRole" : false,
+  "composite" : false,
+  "composites" : null,
+  "containerId" : "[containerId]",
+  "description" : "${role_uma_authorization}",
+  "id" : "[id]",
+  "name" : "uma_authorization",
+  "scopeParamRequired" : null
+} ]
