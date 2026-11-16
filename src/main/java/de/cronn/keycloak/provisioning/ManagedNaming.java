@@ -18,8 +18,8 @@ import org.keycloak.representations.idm.UserRepresentation;
  * or project marker: in a Keycloak that serves one application, every object belongs to that
  * application anyway, so {@link #standard()} is almost always the right choice.
  *
- * <p>Clients and groups get different prefixes because group names are shown to people in the admin
- * console, where {@code system-} reads badly.
+ * <p>Groups and roles get a different prefix than clients because their names are shown to people
+ * in the admin console, where {@code system-} reads badly.
  */
 public final class ManagedNaming {
 
@@ -30,7 +30,7 @@ public final class ManagedNaming {
   public static final String STANDARD_GROUP_PREFIX = "[System] ";
 
   /** Prefix of managed roles in the {@link #standard()} naming. */
-  public static final String STANDARD_ROLE_PREFIX = "system-";
+  public static final String STANDARD_ROLE_PREFIX = "[System] ";
 
   /** Prefix of managed client scopes in the {@link #standard()} naming. */
   public static final String STANDARD_CLIENT_SCOPE_PREFIX = "system-";
@@ -83,8 +83,8 @@ public final class ManagedNaming {
   }
 
   /**
-   * Every prefix has to be given: group names are shown to people in the admin console, so reusing
-   * a technical client prefix there produces names nobody wants to read.
+   * Every prefix has to be given: group and role names are shown to people in the admin console, so
+   * reusing a technical client prefix there produces names nobody wants to read.
    *
    * @param clientPrefix the prefix of managed clients
    * @param groupPrefix the prefix of managed groups

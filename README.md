@@ -561,12 +561,13 @@ keeps it away from anything you did not provision.
 > ones made by hand in the admin console.
 
 ```java
-ManagedNaming.standard()                                     // clients, groups, roles, scopes, users
-ManagedNaming.custom("acme-", "[Acme] ", "acme-", "acme-", "acme-")
+ManagedNaming.standard()                                       // clients, groups, roles, scopes, users
+ManagedNaming.custom("acme-", "[Acme] ", "[Acme] ", "acme-", "acme-")
 ```
 
-Groups get `[System] ` rather than `system-` because their names are shown to people in the admin
-console. A scope name reaches the wire — a client sends `scope=system-orders` — which is the price
+Groups and roles get `[System] ` rather than `system-` because their names are shown to people in
+the admin console, where administrators assign them to users. A role name also reaches every token
+that carries it. A scope name reaches the wire — a client sends `scope=system-orders` — which is the price
 of Keycloak's own scopes never being at risk.
 
 The prefix means "provisioned by this library" and nothing else, not a tenant or project marker, so
@@ -578,7 +579,7 @@ this library one realm at a time keeps the id its other code authenticates with.
 A connection passes its naming to every `RealmManager` it creates, so the two cannot disagree:
 
 ```java
-ManagedNaming naming = ManagedNaming.custom("acme-", "[Acme] ", "acme-", "acme-", "acme-");
+ManagedNaming naming = ManagedNaming.custom("acme-", "[Acme] ", "[Acme] ", "acme-", "acme-");
 
 new KeycloakDefaultConnectionConfig(
     serverUrl,
