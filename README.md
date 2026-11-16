@@ -207,7 +207,7 @@ issued before your realm existed and which does not cover it yet. Provisioning c
 that does not exist fails with a bare `NotFoundException` from the admin client, which does not say
 which realm is missing. The rest of the order is forced by Keycloak: client scopes before the
 clients that assign them, clients before their roles, and roles before anything referencing them
-by name. That makes client scopes, clients, roles, groups, users.
+by name. That makes client scopes, clients, roles, role scopes, groups, users.
 
 Creating a realm makes Keycloak add a bearer-only `<realm>-realm` client **to the master realm**.
 That is stock Keycloak behaviour, not this library, but it will show up as unexpected churn if you
@@ -353,6 +353,7 @@ connection is opened.
 | `provisionBuiltInClients` | resets every client Keycloak provides that is not in the list to its hardened default, which for `broker` and `admin-cli` means disabled |
 | `provisionManagedClientScopes` | deletes every client scope whose name carries the prefix and is not in the list                                                          |
 | `provisionManagedRoles` | deletes every realm role whose name carries the prefix and is not in the list, and every such role of a managed client; replaces the composites of the declared ones |
+| `provisionManagedClientRoleScopes` | removes every role a managed client is scoped for that is not in the list — all of them for a managed client the list does not name |
 | `provisionManagedGroups` | deletes every group whose name carries the prefix and is not in the list, at every level of the tree                               |
 | `provisionManagedUsers` | deletes every user whose username carries the prefix and is not in the list; replaces the direct role mappings of the declared ones |
 
@@ -463,7 +464,27 @@ so a token leaked from a low-value application still asserts whatever else that 
 
 > [!IMPORTANT]
 > This differs from Keycloak's default. If your application reads roles it was never scoped for,
-> authorization starts failing after login succeeds — opt back in per client:
+> authorization starts failing after login succeeds: the token simply carries no `realm_access`.
+
+Declare the roles each managed client's tokens may carry instead:
+
+```java
+realmManager.provisionManagedClientRoleScopes(
+    List.of(
+        RoleScopeConfig.builder("system-web")
+            .realmRoles(naming.roleName("Admin").value())
+            .clientRoles("system-api", naming.roleName("use").value())
+            .build()));
+```
+
+A token then carries those of the user's roles that are in scope. A composite brings everything it
+includes along, so scoping a client for the top of a hierarchy covers the roles below it. A
+client's own roles are always in its scope, again with everything they include — a composite can
+pull another client's roles into a token that way, and that client into its audience.
+
+The declared roles are a client's full set, and a managed client the list does not name is scoped
+for none. A client with `fullScopeAllowed=true` cannot declare any, as they would change nothing.
+To opt back into Keycloak's default anyway:
 
 ```java
 client.setFullScopeAllowed(true);
@@ -528,7 +549,8 @@ services. A managed client missing from the map loses its managed roles.
 > assignments an administrator made by hand. Deleting a managed client takes its roles with it.
 
 Grant the roles to provisioned users with `realmRoles` and `clientRoles` (see [Users](#-users)),
-and to groups with `GroupConfig`.
+to groups with `GroupConfig`, and get them into tokens with `provisionManagedClientRoleScopes`
+(see [Client hardening](#️-client-hardening)).
 
 ### 👪 Groups
 
@@ -780,8 +802,9 @@ client scopes.
 and a second file with the members of every group, keyed by its path.
 
 `validateRealmRoles` writes the realm roles with their attributes and their realm and client
-composites, `validateClientRoles` the roles of every client but Keycloak's own. `validateUsers`
-includes each user's direct realm and client role mappings.
+composites, `validateClientRoles` the roles of every client but Keycloak's own, and
+`validateRoleScopeMappings` the roles each client is scoped for. `validateUsers` includes each
+user's direct realm and client role mappings.
 
 Properties are serialized in alphabetical order; override `jsonMapper()` if you are migrating files
 written with a different ordering.

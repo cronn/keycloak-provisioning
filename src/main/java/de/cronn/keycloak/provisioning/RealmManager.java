@@ -628,6 +628,16 @@ public class RealmManager {
   }
 
   /**
+   * Provisions the roles every managed client is scoped for, so that a client with {@code
+   * fullScopeAllowed=false} — the default here — gets those of the user's roles into its tokens.
+   * The declared roles are a client's full set, and a managed client not in the list gets none. A
+   * composite brings everything it includes along. Provision the clients and the roles first.
+   */
+  public ProvisioningResult provisionManagedClientRoleScopes(List<RoleScopeConfig> scopes) {
+    return new RoleScopeProvisioning(this, changes()).provision(scopes);
+  }
+
+  /**
    * Provisions the users whose username carries the configured prefix, matched by username: missing
    * ones are created, existing ones updated, and every other prefixed user is deleted. Users
    * without the prefix — created on demand, by sign-up or by an identity provider — are never
