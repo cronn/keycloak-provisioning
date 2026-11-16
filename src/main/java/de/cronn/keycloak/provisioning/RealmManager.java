@@ -625,6 +625,11 @@ public class RealmManager {
    * temporary one therefore asks for a new password again after every run. Only passwords are
    * supported, and not in a realm whose password policy forbids reusing one.
    *
+   * <p>The declared {@code realmRoles}, {@code clientRoles} and {@code groups}, the latter by path
+   * such as {@code /parent/child}, are a user's full set of direct role mappings and memberships;
+   * only the realm's default role is left alone. The groups have to be managed and to exist, so
+   * provision them first.
+   *
    * <p>Usernames and emails have to be lower-case — see {@link UserFields}.
    *
    * @param users the desired managed users
@@ -634,19 +639,29 @@ public class RealmManager {
     users.forEach(this::assertUserIsManaged);
     users.forEach(user -> UserFields.requireLowerCaseUsername(user.getUsername()));
     users.forEach(user -> UserFields.requireLowerCaseEmail(user.getEmail()));
-    users.forEach(UserFields::requireNoMembershipsDeclared);
     users.forEach(UserFields::requireOnlyPasswordsDeclared);
     if (users.stream().anyMatch(RealmManager::declaresCredentials)) {
       assertPasswordsCanBeSetAgain();
     }
     Changes changes = changes();
+    RoleMappings roleMappings =
+        new RoleMappings(this, changes, Target.USER_REALM_ROLE, Target.USER_CLIENT_ROLE);
+    GroupMemberships memberships = new GroupMemberships(this, changes);
+    RoleRepresentation defaultRole = getRealmResource().toRepresentation().getDefaultRole();
+    for (UserRepresentation user : users) {
+      assertDefaultRoleIsNotDeclared(user, defaultRole);
+      roleMappings.resolve("User '" + user.getUsername() + "'", rolesOf(user));
+      memberships.resolve("User '" + user.getUsername() + "'", groupsOf(user));
+    }
 
     List<UserRepresentation> existingUsers = getManagedUsers();
+    Map<String, String> idsByUsername = new HashMap<>();
+    existingUsers.forEach(user -> idsByUsername.put(user.getUsername(), user.getId()));
     UserRepresentationDiffer differ = new UserRepresentationDiffer(existingUsers, users);
     // A new user gets its password from the create request.
     for (UserRepresentation user : differ.getElementsToAdd()) {
       changes.added(Target.USER, user.getUsername());
-      createUser(user);
+      idsByUsername.put(user.getUsername(), createUser(withoutMemberships(user)));
     }
     for (UserRepresentation user : differ.getElementsToDelete()) {
       changes.removed(Target.USER, user.getUsername());
@@ -662,6 +677,18 @@ public class RealmManager {
         differ.getElementsToAdd().stream()
             .map(UserRepresentation::getUsername)
             .collect(Collectors.toSet());
+    for (UserRepresentation user : users) {
+      roleMappings.provision(
+          getUserResource(idsByUsername.get(user.getUsername())).roles(),
+          created.contains(user.getUsername()),
+          rolesOf(user),
+          user.getUsername(),
+          role -> role.getId().equals(defaultRole.getId()));
+      memberships.provision(
+          getUserResource(idsByUsername.get(user.getUsername())),
+          user.getUsername(),
+          groupsOf(user));
+    }
     users.stream()
         .filter(user -> !created.contains(user.getUsername()))
         .forEach(user -> resetPasswords(user, changes));
@@ -700,6 +727,46 @@ public class RealmManager {
               + "' cannot be provisioned: its username must carry the configured prefix '"
               + clientNaming.prefix(ManagedNaming.ManagedEntity.USER)
               + "'. Use ManagedNaming.username(...) to build it.");
+    }
+  }
+
+  private static Set<RoleRef> rolesOf(UserRepresentation user) {
+    return RoleRef.of(
+        user.getRealmRoles() == null ? List.of() : user.getRealmRoles(),
+        user.getClientRoles() == null ? Map.of() : user.getClientRoles());
+  }
+
+  private static List<String> groupsOf(UserRepresentation user) {
+    return user.getGroups() == null
+        ? List.of()
+        : List.copyOf(new LinkedHashSet<>(user.getGroups()));
+  }
+
+  /**
+   * Keycloak ignores the roles on creation and applies the groups on creation only, so they are
+   * written through their own endpoints.
+   */
+  private static UserRepresentation withoutMemberships(UserRepresentation user) {
+    if (user.getRealmRoles() == null && user.getClientRoles() == null && user.getGroups() == null) {
+      return user;
+    }
+    UserRepresentation copy = AbstractDiffer.copyOf(user, UserRepresentation.class);
+    copy.setRealmRoles(null);
+    copy.setClientRoles(null);
+    copy.setGroups(null);
+    return copy;
+  }
+
+  /** Every user holds it, so it is left out of the mappings this library diffs. */
+  private static void assertDefaultRoleIsNotDeclared(
+      UserRepresentation user, RoleRepresentation defaultRole) {
+    if (rolesOf(user).contains(RoleRef.realm(defaultRole.getName()))) {
+      throw new KeycloakException(
+          "User '"
+              + user.getUsername()
+              + "' declares the realm's default role '"
+              + defaultRole.getName()
+              + "', which Keycloak maps to every user itself. Leave it out.");
     }
   }
 

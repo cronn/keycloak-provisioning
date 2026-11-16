@@ -352,7 +352,7 @@ connection is opened.
 | `provisionBuiltInClients` | resets every client Keycloak provides that is not in the list to its hardened default, which for `broker` and `admin-cli` means disabled |
 | `provisionManagedClientScopes` | deletes every client scope whose name carries the prefix and is not in the list                                                          |
 | `provisionManagedGroups` | deletes every group whose name carries the prefix and is not in the list, at every level of the tree                               |
-| `provisionManagedUsers` | deletes every user whose username carries the prefix and is not in the list                                                            |
+| `provisionManagedUsers` | deletes every user whose username carries the prefix and is not in the list; replaces the direct role mappings of the declared ones |
 
 ### 🔐 Authentication flows
 
@@ -537,8 +537,25 @@ is not loaded in full.
 realmManager.provisionManagedUsers(List.of(user)); // user.getUsername(): naming.username("ops").value()
 ```
 
-The prefix has to be lower-case, as Keycloak stores usernames that way. Memberships are not part of
-a provisioned user; grant them through `GroupAdministration`.
+The prefix has to be lower-case, as Keycloak stores usernames that way.
+
+A user's `realmRoles` and `clientRoles` (role names by client id) are its full set of direct role
+mappings, and undeclared means none: a role granted to a provisioned user by hand is taken away on
+the next run. The realm's default role, which Keycloak maps to every user, is left alone and
+cannot be declared. Keycloak ignores both fields when it creates a user, so they are mapped
+through their own endpoints.
+
+A user's `groups`, given by path such as `/[System] Staff/[System] Editors`, are likewise its full
+set of memberships. The groups have to be managed at every level of the path and have to exist, so
+provision them first: Keycloak gives a realm no groups of its own, so a fresh Keycloak would lack
+any other. A default group the realm puts a new user into is left again unless declared, and
+`GroupAdministration` refuses to change a provisioned user's memberships, which the next run would
+undo.
+
+```java
+user.setRealmRoles(List.of(naming.roleName("Admin").value()));
+user.setClientRoles(Map.of("system-api", List.of(naming.roleName("use").value())));
+```
 
 A declared password is set again on every run rather than diffed, which also restores one changed
 in the admin console: Keycloak never returns its value, so there is no way to tell whether it still
@@ -623,7 +640,8 @@ which may change.
 
 Managed and unmanaged groups are never nested in each other: `createSubGroup` refuses a parent that
 is managed or lies within a managed group, where the new group would be deleted along with it.
-Memberships are references, not part of the tree, so users can join managed groups as well.
+Memberships are references, not part of the tree, so users can join managed groups as well — except
+provisioned users, whose memberships `provisionManagedUsers` sets in full.
 
 ### 👤 On-demand users
 

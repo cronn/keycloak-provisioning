@@ -27,7 +27,9 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Only groups outside the managed namespace can be written here, and they are kept apart from
  * the managed ones: none is created below a managed group, where it would also disappear with it.
- * Memberships are references, not part of the tree, so users may join managed groups as well.
+ * Memberships are references, not part of the tree, so users may join managed groups as well. Only
+ * a managed user's are off limits: {@link RealmManager#provisionManagedUsers(List)} provisions them
+ * in full.
  *
  * <p>Every write is strict: creating something that exists, or changing something that does not,
  * fails rather than falling back to the other.
@@ -205,7 +207,8 @@ public final class GroupAdministration {
   }
 
   /**
-   * Any group, managed or not: a membership is a reference, not part of the tree.
+   * Any group, managed or not: a membership is a reference, not part of the tree. The user must not
+   * be managed.
    *
    * @param groupId the id of the group
    * @param userId the id of the user
@@ -213,7 +216,7 @@ public final class GroupAdministration {
   public void addMember(String groupId, String userId) {
     GroupRepresentation group = getGroup(groupId);
     UserResource user = realmManager.getUserResource(userId);
-    String username = getUser(user, userId).getUsername();
+    String username = getUnmanagedUser(user, userId).getUsername();
     if (isMember(user, groupId)) {
       throw new KeycloakException(
           "User '" + username + "' is already a member of group '" + group.getPath() + "'");
@@ -223,7 +226,8 @@ public final class GroupAdministration {
   }
 
   /**
-   * Removes the user from the group. Both must exist and the group must not be managed.
+   * Removes the user from the group. Both must exist and the group must not be managed. The user
+   * must not be managed.
    *
    * @param groupId the id of the group
    * @param userId the id of the user
@@ -231,7 +235,7 @@ public final class GroupAdministration {
   public void removeMember(String groupId, String userId) {
     GroupRepresentation group = getGroup(groupId);
     UserResource user = realmManager.getUserResource(userId);
-    String username = getUser(user, userId).getUsername();
+    String username = getUnmanagedUser(user, userId).getUsername();
     if (!isMember(user, groupId)) {
       throw new KeycloakException(
           "User '" + username + "' is not a member of group '" + group.getPath() + "'");
@@ -245,12 +249,20 @@ public final class GroupAdministration {
         .anyMatch(group -> groupId.equals(group.getId()));
   }
 
-  private static UserRepresentation getUser(UserResource user, String userId) {
+  private UserRepresentation getUnmanagedUser(UserResource userResource, String userId) {
+    UserRepresentation user;
     try {
-      return user.toRepresentation();
+      user = userResource.toRepresentation();
     } catch (NotFoundException e) {
       throw new KeycloakException("No user with id '" + userId + "'", e);
     }
+    if (realmManager.naming().isManaged(user)) {
+      throw new KeycloakException(
+          "User '"
+              + user.getUsername()
+              + "' is managed by provisioning, which sets its group memberships in full");
+    }
+    return user;
   }
 
   private static Stream<GroupRepresentation> flatten(List<GroupRepresentation> groups) {

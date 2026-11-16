@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import de.cronn.keycloak.provisioning.Change.Target;
 import de.cronn.keycloak.provisioning.Change.Type;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -14,15 +15,20 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.keycloak.OAuth2Constants;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.KeycloakBuilder;
+import org.keycloak.admin.client.resource.RoleMappingResource;
 import org.keycloak.representations.idm.ClientRepresentation;
 import org.keycloak.representations.idm.CredentialRepresentation;
+import org.keycloak.representations.idm.GroupRepresentation;
 import org.keycloak.representations.idm.RealmRepresentation;
+import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 
 class UserProvisioningTest extends SharedKeycloakTest {
 
   private static final String PASSWORD = "Str0ng-P4ssw0rd!";
   private static final String LOGIN_CLIENT = "login";
+  private static final String STAFF = ManagedNaming.standard().groupName("Staff").value();
+  private static final String EDITORS = ManagedNaming.standard().groupName("Editors").value();
 
   @Test
   void createsTheConfiguredUsers() {
@@ -255,22 +261,239 @@ class UserProvisioningTest extends SharedKeycloakTest {
   }
 
   @Test
-  void rejectsAUserDeclaringRolesOrGroups() {
-    UserRepresentation withRoles = user("system-alice");
-    withRoles.setRealmRoles(List.of("some-role"));
+  void joinsTheDeclaredGroups() {
+    createGroupsToJoin();
 
-    assertThatThrownBy(() -> withRealmManager(p -> p.provisionManagedUsers(List.of(withRoles))))
+    withRealmManager(
+        p ->
+            assertSendsOnlyWrites(
+                () -> p.provisionManagedUsers(List.of(userInGroups("system-alice"))),
+                "POST /admin/realms/test/users",
+                "PUT /admin/realms/test/users/<id>/groups/<id>",
+                "PUT /admin/realms/test/users/<id>/groups/<id>"));
+
+    withRealmManager(this::validateGroups);
+  }
+
+  /** A prefixed group below an unmanaged one counts as unmanaged. */
+  @ParameterizedTest
+  @ValueSource(strings = {"/Acme", "/Acme/[System] Hidden"})
+  void rejectsAnUnmanagedGroupBeforeTheFirstWrite(String path) {
+    createGroupsToJoin();
+    GroupRepresentation hidden = new GroupRepresentation();
+    hidden.setName("[System] Hidden");
+    String acme = adminClient().realm(REALM).getGroupByPath("/Acme").getId();
+    adminClient().realm(REALM).groups().group(acme).subGroup(hidden).close();
+    UserRepresentation unmanagedGroup = user("system-alice");
+    unmanagedGroup.setGroups(List.of("/" + STAFF, path));
+
+    assertThatThrownBy(
+            () -> withRealmManager(p -> p.provisionManagedUsers(List.of(unmanagedGroup))))
         .isInstanceOf(KeycloakException.class)
-        .hasMessageContaining("realmRoles");
+        .hasMessageContaining(path)
+        .hasMessageContaining("system-alice")
+        .hasMessageContaining("not managed");
 
-    UserRepresentation withGroups = user("system-bob");
-    withGroups.setGroups(List.of("some-group"));
+    assertThat(usernames()).doesNotContain("system-alice");
+  }
 
-    assertThatThrownBy(() -> withRealmManager(p -> p.provisionManagedUsers(List.of(withGroups))))
+  @Test
+  void leavesGroupsJoinedByHandOrByDefault() {
+    createGroupsToJoin();
+    String acme = adminClient().realm(REALM).getGroupByPath("/Acme").getId();
+    adminClient().realm(REALM).addDefaultGroup(acme);
+
+    UserRepresentation staffOnly = user("system-alice");
+    staffOnly.setGroups(List.of("/" + STAFF));
+    withRealmManager(
+        p ->
+            assertThat(p.provisionManagedUsers(List.of(staffOnly)).changes())
+                .extracting(Change::target, Change::name, Change::parent, Change::type)
+                .contains(
+                    tuple(Target.GROUP_MEMBER, "system-alice", "/Acme", Type.REMOVED),
+                    tuple(Target.GROUP_MEMBER, "system-alice", "/" + STAFF, Type.ADDED)));
+    assertThat(groupPathsOf("system-alice")).containsExactly("/" + STAFF);
+
+    adminClient().realm(REALM).users().get(findUser("system-alice").getId()).joinGroup(acme);
+    withRealmManager(p -> p.provisionManagedUsers(List.of(user("system-alice"))));
+
+    withRealmManager(this::validateGroups);
+  }
+
+  @Test
+  void sendsNoWritesWhenAUserWithGroupsIsRerun() {
+    createGroupsToJoin();
+    withRealmManager(p -> p.provisionManagedUsers(List.of(userInGroups("system-alice"))));
+
+    withRealmManager(
+        p ->
+            assertChangesNothing(
+                () -> p.provisionManagedUsers(List.of(userInGroups("system-alice")))));
+  }
+
+  @Test
+  void rejectsAnUnknownGroupBeforeTheFirstWrite() {
+    UserRepresentation unknownGroup = user("system-alice");
+    unknownGroup.setGroups(List.of("/No such group"));
+
+    assertThatThrownBy(() -> withRealmManager(p -> p.provisionManagedUsers(List.of(unknownGroup))))
         .isInstanceOf(KeycloakException.class)
-        .hasMessageContaining("groups");
+        .hasMessageContaining("/No such group")
+        .hasMessageContaining("system-alice");
 
-    assertThat(usernames()).doesNotContain("system-alice", "system-bob");
+    assertThat(usernames()).doesNotContain("system-alice");
+  }
+
+  private void createGroupsToJoin() {
+    withRealmManager(
+        p ->
+            p.provisionManagedGroups(
+                List.of(
+                    GroupConfig.builder(STAFF)
+                        .subGroups(GroupConfig.builder(EDITORS).build())
+                        .build())));
+    GroupRepresentation acme = new GroupRepresentation();
+    acme.setName("Acme");
+    adminClient().realm(REALM).groups().add(acme).close();
+  }
+
+  private static UserRepresentation userInGroups(String username) {
+    UserRepresentation user = user(username);
+    user.setGroups(List.of("/" + STAFF, "/" + STAFF + "/" + EDITORS));
+    return user;
+  }
+
+  private List<String> groupPathsOf(String username) {
+    return adminClient().realm(REALM).users().get(findUser(username).getId()).groups().stream()
+        .map(GroupRepresentation::getPath)
+        .toList();
+  }
+
+  @Test
+  void grantsTheDeclaredRealmAndClientRoles() {
+    createRolesToGrant();
+
+    withRealmManager(
+        p ->
+            assertSendsOnlyWrites(
+                () -> p.provisionManagedUsers(List.of(userWithRoles("system-alice"))),
+                "POST /admin/realms/test/users",
+                "POST /admin/realms/test/users/<id>/role-mappings/realm",
+                "POST /admin/realms/test/users/<id>/role-mappings/clients/<id>"));
+
+    withRealmManager(this::validateUsers);
+  }
+
+  @Test
+  void replacesRolesGrantedByHandAndKeepsTheDefaultRole() {
+    createRolesToGrant();
+    withRealmManager(p -> p.provisionManagedUsers(List.of(userWithRoles("system-alice"))));
+    RoleMappingResource roles =
+        adminClient().realm(REALM).users().get(findUser("system-alice").getId()).roles();
+    roles.realmLevel().add(List.of(realmRole("writer")));
+    roles.clientLevel(clientUuid("system-api")).add(List.of(clientRole("system-api", "admin")));
+
+    UserRepresentation reduced = user("system-alice");
+    reduced.setRealmRoles(List.of("reader"));
+    withRealmManager(
+        p ->
+            assertThat(p.provisionManagedUsers(List.of(reduced)).changes())
+                .extracting(Change::target, Change::name, Change::parent, Change::type)
+                .containsExactlyInAnyOrder(
+                    tuple(Target.USER_REALM_ROLE, "writer", "system-alice", Type.REMOVED),
+                    tuple(Target.USER_CLIENT_ROLE, "system-api:use", "system-alice", Type.REMOVED),
+                    tuple(
+                        Target.USER_CLIENT_ROLE,
+                        "system-api:admin",
+                        "system-alice",
+                        Type.REMOVED)));
+
+    withRealmManager(this::validateUsers);
+  }
+
+  @Test
+  void sendsNoWritesWhenAUserWithRolesIsRerun() {
+    createRolesToGrant();
+    withRealmManager(p -> p.provisionManagedUsers(List.of(userWithRoles("system-alice"))));
+
+    withRealmManager(
+        p ->
+            assertChangesNothing(
+                () -> p.provisionManagedUsers(List.of(userWithRoles("system-alice")))));
+  }
+
+  @Test
+  void rejectsAnUnknownRoleBeforeTheFirstWrite() {
+    createRolesToGrant();
+    UserRepresentation unknownRealmRole = user("system-alice");
+    unknownRealmRole.setRealmRoles(List.of("no-such-role"));
+    UserRepresentation unknownClientRole = user("system-alice");
+    unknownClientRole.setClientRoles(Map.of("system-api", List.of("no-such-role")));
+
+    assertThatThrownBy(
+            () -> withRealmManager(p -> p.provisionManagedUsers(List.of(unknownRealmRole))))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessageContaining("no-such-role")
+        .hasMessageContaining("system-alice");
+    assertThatThrownBy(
+            () -> withRealmManager(p -> p.provisionManagedUsers(List.of(unknownClientRole))))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessageContaining("no-such-role")
+        .hasMessageContaining("system-api");
+
+    assertThat(usernames()).doesNotContain("system-alice");
+  }
+
+  @Test
+  void rejectsTheDefaultRole() {
+    UserRepresentation withDefaultRole = user("system-alice");
+    withDefaultRole.setRealmRoles(List.of("default-roles-" + REALM));
+
+    assertThatThrownBy(
+            () -> withRealmManager(p -> p.provisionManagedUsers(List.of(withDefaultRole))))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessageContaining("default role");
+  }
+
+  private void createRolesToGrant() {
+    for (String name : List.of("reader", "writer")) {
+      RoleRepresentation role = new RoleRepresentation();
+      role.setName(name);
+      adminClient().realm(REALM).roles().create(role);
+    }
+    ClientRepresentation api = new ClientRepresentation();
+    api.setClientId("system-api");
+    adminClient().realm(REALM).clients().create(api).close();
+    for (String name : List.of("use", "admin")) {
+      RoleRepresentation role = new RoleRepresentation();
+      role.setName(name);
+      adminClient().realm(REALM).clients().get(clientUuid("system-api")).roles().create(role);
+    }
+  }
+
+  private static UserRepresentation userWithRoles(String username) {
+    UserRepresentation user = user(username);
+    user.setRealmRoles(List.of("reader"));
+    user.setClientRoles(Map.of("system-api", List.of("use")));
+    return user;
+  }
+
+  private String clientUuid(String clientId) {
+    return adminClient().realm(REALM).clients().findByClientId(clientId).getFirst().getId();
+  }
+
+  private RoleRepresentation realmRole(String name) {
+    return adminClient().realm(REALM).roles().get(name).toRepresentation();
+  }
+
+  private RoleRepresentation clientRole(String clientId, String name) {
+    return adminClient()
+        .realm(REALM)
+        .clients()
+        .get(clientUuid(clientId))
+        .roles()
+        .get(name)
+        .toRepresentation();
   }
 
   /** Keycloak lower-cases a stored email, so a mixed-case one is never what the realm holds. */

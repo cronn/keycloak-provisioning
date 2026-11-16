@@ -102,6 +102,10 @@ differently depending on where it is sent:
 - A client created without web origins gets them derived from its redirect URIs.
 - A user's reset-password endpoint ignores the credential type and stores any value as the
   password. The `passwordHistory` and `passwordAge` policies reject a reset to the current password.
+- A user's `realmRoles` are ignored on create and on update, its `clientRoles` on create; only
+  the role-mapping endpoints grant roles. Every user has the realm's default role mapped directly.
+- A user's `groups` (paths) are applied on create, but ignored on update. Creating a user also puts
+  it into the realm's default groups, also when the request comes from the admin API.
 
 ## Tests
 

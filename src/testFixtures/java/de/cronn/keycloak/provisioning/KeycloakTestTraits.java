@@ -220,6 +220,22 @@ public interface KeycloakTestTraits extends JUnit5ValidationFileAssertions {
         : roles.stream().map(RoleRepresentation::getName).sorted().toList();
   }
 
+  /** Direct client role mappings by client id, left unset when there are none. */
+  static UserRepresentation enrichWithClientRoles(
+      UserRepresentation userRepresentation, RealmManager realmManager) {
+    MappingsRepresentation mappings =
+        realmManager.getUserResource(userRepresentation.getId()).roles().getAll();
+    Map<String, List<String>> clientRoles = new TreeMap<>();
+    if (mappings.getClientMappings() != null) {
+      mappings
+          .getClientMappings()
+          .forEach(
+              (clientId, mapped) -> clientRoles.put(clientId, sortedNames(mapped.getMappings())));
+    }
+    userRepresentation.setClientRoles(clientRoles.isEmpty() ? null : clientRoles);
+    return userRepresentation;
+  }
+
   static void enrichWithRealmComposites(
       RoleRepresentation roleRepresentation, RolesResource rolesResource) {
     if (roleRepresentation.isComposite()) {
@@ -431,6 +447,7 @@ public interface KeycloakTestTraits extends JUnit5ValidationFileAssertions {
     List<UserRepresentation> sortedUser =
         realmManager.getUsers(Integer.MAX_VALUE).stream()
             .map(userRepresentation -> enrichWithRealmRoles(userRepresentation, realmManager))
+            .map(userRepresentation -> enrichWithClientRoles(userRepresentation, realmManager))
             .map(KeycloakTestTraits::normalizeUser)
             .sorted(Comparator.comparing(UserRepresentation::getUsername))
             .toList();
