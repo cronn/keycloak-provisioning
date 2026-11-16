@@ -52,6 +52,9 @@ The fence is what keeps deletion away from objects this library did not create. 
 mints prefixed names for clients, client scopes, groups, roles and users; flows are fenced only by
 Keycloak's own built-in flag.
 
+`RoleMappings` brings whatever Keycloak maps roles onto — a group, a user, a client's scope — to a
+declared set. Reuse it rather than writing another diff over role mappings.
+
 > [!CAUTION]
 > Before provisioning a new entity type, work out what a Keycloak built-in of that type
 > is and how the fence keeps it out of scope — then write the test that proves it survives a
