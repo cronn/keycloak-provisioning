@@ -1,6 +1,9 @@
 package de.cronn.keycloak.provisioning.differ;
 
+import static de.cronn.keycloak.provisioning.differ.Declared.attributesOrDefault;
+
 import java.util.List;
+import java.util.Map;
 import org.keycloak.representations.idm.GroupRepresentation;
 
 /**
@@ -20,7 +23,8 @@ public class GroupRepresentationDiffer extends AbstractDiffer<GroupRepresentatio
       // Unlike most fields, an update clears the description when sent null.
       target.setDescription(source.getDescription());
       // An update replaces the whole map; only null leaves it untouched.
-      target.setAttributes(source.getAttributes());
+      target.setAttributes(
+          attributesOrDefault(source.getAttributes(), target.getAttributes(), Map.of()));
     };
   }
 

@@ -78,6 +78,20 @@ class GroupProvisioningTest extends SharedKeycloakTest {
   }
 
   @Test
+  void ignoresTheOrderOfAttributeValues() {
+    withRealmManager(rm -> rm.provisionManagedGroups(List.of(staffWithCostCenters("a", "b"))));
+
+    withRealmManager(
+        rm ->
+            assertChangesNothing(
+                () -> rm.provisionManagedGroups(List.of(staffWithCostCenters("b", "a")))));
+  }
+
+  private static GroupConfig staffWithCostCenters(String... costCenters) {
+    return GroupConfig.builder(name("Staff")).attribute("cost-center", costCenters).build();
+  }
+
+  @Test
   void deletesGroupsNoLongerDeclaredAtEveryLevel() {
     withRealmManager(
         rm ->

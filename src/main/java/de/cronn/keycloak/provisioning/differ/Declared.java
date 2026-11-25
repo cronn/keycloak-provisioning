@@ -1,5 +1,7 @@
 package de.cronn.keycloak.provisioning.differ;
 
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +61,34 @@ public final class Declared {
     List<String> desired = declared != null ? declared : keycloakDefault;
     List<String> effectiveCurrent = current != null ? current : keycloakDefault;
     return Set.copyOf(desired).equals(Set.copyOf(effectiveCurrent)) ? current : desired;
+  }
+
+  /**
+   * For the attributes of roles, groups and users. Keycloak stores an attribute's values unordered
+   * and skips an update that only reorders them, so the order is ignored. {@code null} on either
+   * side stands for {@code keycloakDefault}.
+   */
+  public static Map<String, List<String>> attributesOrDefault(
+      Map<String, List<String>> declared,
+      Map<String, List<String>> current,
+      Map<String, List<String>> keycloakDefault) {
+    Map<String, List<String>> desired = declared != null ? declared : keycloakDefault;
+    Map<String, List<String>> effectiveCurrent = current != null ? current : keycloakDefault;
+    return withSortedValues(desired).equals(withSortedValues(effectiveCurrent)) ? current : desired;
+  }
+
+  private static Map<String, List<String>> withSortedValues(Map<String, List<String>> attributes) {
+    Map<String, List<String>> sorted = new HashMap<>();
+    attributes.forEach(
+        (name, values) ->
+            sorted.put(
+                name,
+                values == null
+                    ? List.of()
+                    : values.stream()
+                        .sorted(Comparator.nullsFirst(Comparator.naturalOrder()))
+                        .toList()));
+    return sorted;
   }
 
   /**

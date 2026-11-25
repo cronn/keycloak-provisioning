@@ -133,6 +133,31 @@ class UserProvisioningTest extends SharedKeycloakTest {
   }
 
   @Test
+  void ignoresTheOrderOfAttributeValues() {
+    withRealmManager(
+        rm ->
+            rm.provisionUserProfile(
+                UserProfileConfig.builder()
+                    .attributes(List.of(UserProfileConfig.AttributeConfig.builder("team").build()))
+                    .userProfileCustomizer(
+                        config -> config.getAttribute("team").setMultivalued(true))
+                    .build()));
+    withRealmManager(p -> p.provisionManagedUsers(List.of(userInTeams("system-alice", "a", "b"))));
+
+    withRealmManager(
+        p ->
+            assertChangesNothing(
+                () -> p.provisionManagedUsers(List.of(userInTeams("system-alice", "b", "a")))));
+    withRealmManager(this::validateUsers);
+  }
+
+  private static UserRepresentation userInTeams(String username, String... teams) {
+    UserRepresentation user = user(username);
+    user.setAttributes(Map.of("team", List.of(teams)));
+    return user;
+  }
+
+  @Test
   void sendsNoWritesWhenAUserDeclaringNoEnabledFlagIsRerun() {
     UserRepresentation undeclared = user("system-alice");
     undeclared.setEnabled(null);
