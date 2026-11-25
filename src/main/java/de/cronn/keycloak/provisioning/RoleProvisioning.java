@@ -48,7 +48,6 @@ final class RoleProvisioning {
       differs.put(clientId, differ(clientId, roles));
     }
 
-    Set<RoleRef> created = new HashSet<>();
     differs.forEach(
         (clientId, differ) ->
             differ
@@ -57,7 +56,6 @@ final class RoleProvisioning {
                     role -> {
                       RoleRef ref = new RoleRef(clientId, role.getName());
                       writes.create(ref, declared.get(ref));
-                      created.add(ref);
                     }));
     differs.forEach((clientId, differ) -> differ.getElementsToDelete().forEach(writes::delete));
     differs.forEach(
@@ -69,8 +67,7 @@ final class RoleProvisioning {
 
     declared.forEach(
         (ref, role) ->
-            writes.provisionComposites(
-                ref, writes.lookup(ref), created.contains(ref), RoleWrites.composites(role)));
+            writes.provisionComposites(ref, writes.lookup(ref), RoleWrites.composites(role)));
     return writes.changes().result();
   }
 

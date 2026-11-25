@@ -178,12 +178,9 @@ final class RoleWrites {
   }
 
   /** The declared composites are the role's full set: any other is removed. */
-  void provisionComposites(
-      RoleRef ref, RoleRepresentation role, boolean isNew, Set<RoleRef> declared) {
+  void provisionComposites(RoleRef ref, RoleRepresentation role, Set<RoleRef> declared) {
     List<RoleRepresentation> current =
-        isNew || !Boolean.TRUE.equals(role.isComposite())
-            ? List.of()
-            : List.copyOf(rolesById().getRoleComposites(role.getId()));
+        role.isComposite() ? List.copyOf(rolesById().getRoleComposites(role.getId())) : List.of();
     Map<RoleRef, RoleRepresentation> currentByRef = new LinkedHashMap<>();
     current.forEach(composite -> currentByRef.put(refOf(composite), composite));
 

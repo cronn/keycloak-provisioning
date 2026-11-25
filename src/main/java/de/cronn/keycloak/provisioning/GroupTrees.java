@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.apache.commons.lang3.Validate;
 import org.keycloak.admin.client.CreatedResponseUtil;
 import org.keycloak.admin.client.resource.GroupResource;
@@ -78,17 +77,12 @@ final class GroupTrees {
       realmManager.getGroupResource(group.getId()).update(group);
     }
 
-    Set<String> created =
-        differ.getElementsToAdd().stream()
-            .map(GroupRepresentation::getName)
-            .collect(Collectors.toSet());
     for (GroupConfig group : groups) {
-      boolean isNew = created.contains(group.name());
       GroupResource groupResource = realmManager.getGroupResource(idsByName.get(group.name()));
       String path = path(parentPath, group.name());
-      provisionRoles(groupResource, isNew, group, path);
+      provisionRoles(groupResource, group, path);
       provision(
-          isNew ? List.of() : onThisSide(groupResource.getSubGroups(0, Integer.MAX_VALUE, false)),
+          onThisSide(groupResource.getSubGroups(0, Integer.MAX_VALUE, false)),
           group.subGroups(),
           path,
           groupResource::subGroup);
@@ -100,8 +94,8 @@ final class GroupTrees {
     return groups.stream().filter(group -> isManaged(group.getName()) == managed).toList();
   }
 
-  void provisionRoles(GroupResource groupResource, boolean isNew, GroupConfig group, String path) {
-    roleMappings.provision(groupResource.roles(), isNew, roles(group), path, role -> false);
+  void provisionRoles(GroupResource groupResource, GroupConfig group, String path) {
+    roleMappings.provision(groupResource.roles(), roles(group), path, role -> false);
   }
 
   private static Set<RoleRef> roles(GroupConfig group) {

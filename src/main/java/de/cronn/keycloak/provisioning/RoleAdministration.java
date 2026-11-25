@@ -73,7 +73,7 @@ public final class RoleAdministration {
     composites.forEach(composite -> writes.resolveComposite(ref, composite));
 
     RoleRepresentation created = writes.create(ref, role);
-    writes.provisionComposites(ref, created, true, composites);
+    writes.provisionComposites(ref, created, composites);
     return created.getId();
   }
 
@@ -92,7 +92,7 @@ public final class RoleAdministration {
     AbstractDiffer.compare(
             current, RoleWrites.toRepresentation(role), RoleRepresentationDiffer.updater())
         .ifPresent(update -> writes.update(ref, update));
-    writes.provisionComposites(ref, current, false, composites);
+    writes.provisionComposites(ref, current, composites);
   }
 
   /** Keycloak also removes the role from every composite, user, group and client scope. */

@@ -132,7 +132,7 @@ public final class GroupAdministration {
               }
             });
     String path = GroupTrees.path(parentPath, group.name());
-    trees.provisionRoles(groupResource, false, group, path);
+    trees.provisionRoles(groupResource, group, path);
     if (withSubGroups) {
       trees.provision(
           trees.onThisSide(groupResource.getSubGroups(0, Integer.MAX_VALUE, false)),

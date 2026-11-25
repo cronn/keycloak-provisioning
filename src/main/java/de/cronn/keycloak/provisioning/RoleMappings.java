@@ -72,11 +72,10 @@ final class RoleMappings {
    */
   void provision(
       RoleMappingResource holder,
-      boolean isNew,
       Set<RoleRef> declared,
       String parent,
       Predicate<RoleRepresentation> kept) {
-    Map<RoleRef, RoleRepresentation> mapped = isNew ? Map.of() : mappedRoles(holder.getAll(), kept);
+    Map<RoleRef, RoleRepresentation> mapped = mappedRoles(holder.getAll(), kept);
     AbstractDiffer<RoleRef> differ =
         new AbstractDiffer<>(
             List.copyOf(mapped.keySet()),
