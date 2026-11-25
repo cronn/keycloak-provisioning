@@ -48,7 +48,6 @@ final class RoleScopeProvisioning {
               scopesByClientId.getOrDefault(clientId, RoleScopeConfig.builder(clientId).build());
           roleMappings.provision(
               realmManager.getRealmResource().clients().get(client.getId()).getScopeMappings(),
-              false,
               RoleRef.of(scope.realmRoles(), scope.clientRoles()),
               clientId,
               role -> false);

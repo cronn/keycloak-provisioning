@@ -703,7 +703,6 @@ public class RealmManager {
     for (UserRepresentation user : users) {
       roleMappings.provision(
           getUserResource(idsByUsername.get(user.getUsername())).roles(),
-          created.contains(user.getUsername()),
           rolesOf(user),
           user.getUsername(),
           role -> role.getId().equals(defaultRole.getId()));
