@@ -89,6 +89,20 @@ class RoleProvisioningTest extends SharedKeycloakTest {
   }
 
   @Test
+  void ignoresTheOrderOfAttributeValues() {
+    withRealmManager(rm -> rm.provisionManagedRoles(List.of(holderWithLevels("a", "b")), Map.of()));
+
+    withRealmManager(
+        rm ->
+            assertChangesNothing(
+                () -> rm.provisionManagedRoles(List.of(holderWithLevels("b", "a")), Map.of())));
+  }
+
+  private static RoleConfig holderWithLevels(String... levels) {
+    return RoleConfig.builder(name("Holder")).attribute("level", levels).build();
+  }
+
+  @Test
   void deletesRolesNoLongerDeclared() {
     withRealmManager(RoleProvisioningTest::provisionStaffRoles);
     createClientRole(OTHER, name("view"));

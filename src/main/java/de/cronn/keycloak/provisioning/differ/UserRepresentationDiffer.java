@@ -1,5 +1,6 @@
 package de.cronn.keycloak.provisioning.differ;
 
+import static de.cronn.keycloak.provisioning.differ.Declared.attributesOrDefault;
 import static de.cronn.keycloak.provisioning.differ.Declared.orDefault;
 import static de.cronn.keycloak.provisioning.differ.Declared.orDefaultIgnoringOrder;
 import static de.cronn.keycloak.provisioning.differ.Declared.orUnset;
@@ -27,7 +28,8 @@ public class UserRepresentationDiffer extends AbstractDiffer<UserRepresentation>
           orDefaultIgnoringOrder(
               source.getRequiredActions(), target.getRequiredActions(), List.of()));
       // An update replaces the attributes the user profile manages, so {} removes them all.
-      target.setAttributes(orDefault(source.getAttributes(), target.getAttributes(), Map.of()));
+      target.setAttributes(
+          attributesOrDefault(source.getAttributes(), target.getAttributes(), Map.of()));
       // Credentials are left out: Keycloak never returns their value, so a diff could not see a
       // change, so they are set through the reset-password endpoint instead.
     };

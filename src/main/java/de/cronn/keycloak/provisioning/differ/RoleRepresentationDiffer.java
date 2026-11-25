@@ -1,6 +1,9 @@
 package de.cronn.keycloak.provisioning.differ;
 
+import static de.cronn.keycloak.provisioning.differ.Declared.attributesOrDefault;
+
 import java.util.List;
+import java.util.Map;
 import org.keycloak.representations.idm.RoleRepresentation;
 
 /**
@@ -15,7 +18,8 @@ public class RoleRepresentationDiffer extends AbstractDiffer<RoleRepresentation>
       // An update clears the description when sent null, like a group's.
       target.setDescription(source.getDescription());
       // An update replaces the whole map; only null leaves it untouched.
-      target.setAttributes(source.getAttributes());
+      target.setAttributes(
+          attributesOrDefault(source.getAttributes(), target.getAttributes(), Map.of()));
       // composite is derived by Keycloak from the composites themselves.
     };
   }
