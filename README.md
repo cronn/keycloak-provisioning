@@ -535,9 +535,12 @@ The map holds the roles of each managed client by its client id.
 
 Every role is written before any composite, so the order of the declarations does not matter. A
 role's declared composites are its full set of direct composites; they may name managed roles of
-the same call and unmanaged roles that exist, such as `offline_access` or another client's roles. A
-managed role that is not declared cannot be a composite, since the same run deletes it, and neither
-can a cycle — Keycloak accepts one, even a role including itself.
+the same call and Keycloak's own roles, such as `offline_access`, the realm's default role, the
+roles of `realm-management` or `uma_protection` of a managed client. A managed role that is not
+declared cannot be a composite, since the same run deletes it, and neither can any other unmanaged
+role: one created on demand or by hand, or `uma_protection` of an unmanaged client, could be
+deleted or renamed under the managed role. Nor can a cycle — Keycloak accepts one, even a role
+including itself.
 
 Client roles are provisioned only on managed clients, and there too only those carrying the prefix:
 roles added by hand stay, as does `uma_protection`, which Keycloak gives a client with authorization

@@ -25,6 +25,7 @@ class RoleProvisioningTest extends SharedKeycloakTest {
   private static final String API = "system-api";
   private static final String OTHER = "system-other";
   private static final String LEGACY = "legacy";
+  private static final String REALM_MANAGEMENT = "realm-management";
 
   @BeforeEach
   void createClientsAndUnmanagedRoles() {
@@ -63,7 +64,11 @@ class RoleProvisioningTest extends SharedKeycloakTest {
                         Type.ADDED),
                     tuple(
                         Target.ROLE_REALM_COMPOSITE, name("Holder"), name("Employee"), Type.ADDED),
-                    tuple(Target.ROLE_REALM_COMPOSITE, "reader", name("Employee"), Type.ADDED),
+                    tuple(
+                        Target.ROLE_REALM_COMPOSITE,
+                        "offline_access",
+                        name("Employee"),
+                        Type.ADDED),
                     tuple(
                         Target.ROLE_CLIENT_COMPOSITE,
                         API + ":" + name("use"),
@@ -71,7 +76,7 @@ class RoleProvisioningTest extends SharedKeycloakTest {
                         Type.ADDED),
                     tuple(
                         Target.ROLE_CLIENT_COMPOSITE,
-                        LEGACY + ":use",
+                        REALM_MANAGEMENT + ":view-users",
                         API + ":" + name("manage"),
                         Type.ADDED),
                     tuple(
@@ -178,14 +183,14 @@ class RoleProvisioningTest extends SharedKeycloakTest {
     List<RoleConfig> realmRoles =
         List.of(
             RoleConfig.builder(name("Admin"))
-                .realmComposites("reader")
+                .realmComposites("uma_authorization")
                 .clientComposites(API, name("manage"))
                 .build(),
             employee(),
             RoleConfig.builder(name("Holder"))
                 .description("Holds plant variety rights")
                 .attribute("level", "1")
-                .clientComposites(LEGACY, "use")
+                .clientComposites(REALM_MANAGEMENT, "view-users")
                 .build());
     RoleConfig manage =
         RoleConfig.builder(name("manage")).clientComposites(API, name("use")).build();
@@ -198,12 +203,19 @@ class RoleProvisioningTest extends SharedKeycloakTest {
                 .containsExactlyInAnyOrder(
                     tuple(
                         Target.ROLE_REALM_COMPOSITE, name("Employee"), name("Admin"), Type.REMOVED),
-                    tuple(Target.ROLE_REALM_COMPOSITE, "reader", name("Admin"), Type.ADDED),
                     tuple(
-                        Target.ROLE_CLIENT_COMPOSITE, LEGACY + ":use", name("Holder"), Type.ADDED),
+                        Target.ROLE_REALM_COMPOSITE,
+                        "uma_authorization",
+                        name("Admin"),
+                        Type.ADDED),
                     tuple(
                         Target.ROLE_CLIENT_COMPOSITE,
-                        LEGACY + ":use",
+                        REALM_MANAGEMENT + ":view-users",
+                        name("Holder"),
+                        Type.ADDED),
+                    tuple(
+                        Target.ROLE_CLIENT_COMPOSITE,
+                        REALM_MANAGEMENT + ":view-users",
                         API + ":" + name("manage"),
                         Type.REMOVED)));
 
@@ -345,6 +357,88 @@ class RoleProvisioningTest extends SharedKeycloakTest {
     assertThat(realmRoleNames()).doesNotContain(name("Admin"));
   }
 
+  /** On-demand administration could delete or rename them under the managed role. */
+  @Test
+  void rejectsAnUnmanagedCompositeThatIsNotKeycloaksOwn() {
+    createClientRole(API, "buy");
+    List<RoleConfig> realmRole =
+        List.of(RoleConfig.builder(name("Admin")).realmComposites("reader").build());
+    List<RoleConfig> unmanagedClientRole =
+        List.of(RoleConfig.builder(name("Admin")).clientComposites(LEGACY, "use").build());
+    List<RoleConfig> unprefixedRoleOfManagedClient =
+        List.of(RoleConfig.builder(name("Admin")).clientComposites(API, "buy").build());
+
+    assertThatThrownBy(() -> withRealmManager(rm -> rm.provisionManagedRoles(realmRole, Map.of())))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessage(
+            "Role '"
+                + name("Admin")
+                + "' declares composite 'reader', which is neither managed nor one of Keycloak's"
+                + " own: a managed role can only include roles that are");
+    assertThatThrownBy(
+            () -> withRealmManager(rm -> rm.provisionManagedRoles(unmanagedClientRole, Map.of())))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessageContaining("'" + LEGACY + ":use'")
+        .hasMessageContaining("neither managed nor one of Keycloak's own");
+    assertThatThrownBy(
+            () ->
+                withRealmManager(
+                    rm -> rm.provisionManagedRoles(unprefixedRoleOfManagedClient, Map.of())))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessageContaining("'" + API + ":buy'")
+        .hasMessageContaining("neither managed nor one of Keycloak's own");
+
+    assertThat(realmRoleNames()).doesNotContain(name("Admin"));
+  }
+
+  /** On-demand administration could delete the client, and its {@code uma_protection} with it. */
+  @Test
+  void rejectsUmaProtectionOfAnUnmanagedClient() {
+    createClient("legacy-authz", true);
+    List<RoleConfig> roles =
+        List.of(
+            RoleConfig.builder(name("Admin"))
+                .clientComposites("legacy-authz", "uma_protection")
+                .build());
+
+    assertThatThrownBy(() -> withRealmManager(rm -> rm.provisionManagedRoles(roles, Map.of())))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessage(
+            "Role '"
+                + name("Admin")
+                + "' declares composite 'legacy-authz:uma_protection' of unmanaged client"
+                + " 'legacy-authz', which could be deleted on demand and take the role with it");
+
+    assertThat(realmRoleNames()).doesNotContain(name("Admin"));
+  }
+
+  @Test
+  void acceptsKeycloaksOwnRolesAsComposites() {
+    createClient("system-authz", true);
+    String defaultRole = realm().toRepresentation().getDefaultRole().getName();
+    List<RoleConfig> roles =
+        List.of(
+            RoleConfig.builder(name("Admin"))
+                .realmComposites("offline_access", "uma_authorization", defaultRole)
+                .clientComposites("account", "manage-account")
+                .clientComposites(REALM_MANAGEMENT, "view-users")
+                .clientComposites("system-authz", "uma_protection")
+                .build());
+
+    withRealmManager(rm -> rm.provisionManagedRoles(roles, Map.of()));
+
+    assertThat(
+            realm().roles().get(name("Admin")).getRoleComposites().stream()
+                .map(RoleRepresentation::getName))
+        .containsExactlyInAnyOrder(
+            "offline_access",
+            "uma_authorization",
+            defaultRole,
+            "manage-account",
+            "view-users",
+            "uma_protection");
+  }
+
   /** Declared in an order a create-and-compose-in-one-go would fail on: Admin names the rest. */
   private static ProvisioningResult provisionStaffRoles(RealmManager rm) {
     return rm.provisionManagedRoles(
@@ -366,13 +460,15 @@ class RoleProvisioningTest extends SharedKeycloakTest {
   }
 
   private static RoleConfig employee() {
-    return RoleConfig.builder(name("Employee")).realmComposites(name("Holder"), "reader").build();
+    return RoleConfig.builder(name("Employee"))
+        .realmComposites(name("Holder"), "offline_access")
+        .build();
   }
 
   private static RoleConfig manage() {
     return RoleConfig.builder(name("manage"))
         .clientComposites(API, name("use"))
-        .clientComposites(LEGACY, "use")
+        .clientComposites(REALM_MANAGEMENT, "view-users")
         .build();
   }
 
