@@ -7,6 +7,7 @@ import de.cronn.keycloak.provisioning.differ.GroupRepresentationDiffer;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Response;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -294,22 +295,25 @@ public final class GroupAdministration {
   }
 
   private void assertNoManagedAncestor(GroupRepresentation parent) {
-    GroupRepresentation current = parent;
-    while (current != null) {
-      if (isManaged(current)) {
+    String[] names = parent.getPath().substring(1).split("/", -1);
+    for (int i = 0; i < names.length; i++) {
+      if (isManaged(names[i])) {
         throw new KeycloakException(
             "Cannot create a group below '"
                 + parent.getPath()
-                + "': it lies within the managed group '"
-                + current.getPath()
+                + "': it lies within the managed group '/"
+                + String.join("/", Arrays.copyOfRange(names, 0, i + 1))
                 + "', and managed and unmanaged groups are not nested in each other");
       }
-      current = current.getParentId() == null ? null : getGroup(current.getParentId());
     }
   }
 
   private boolean isManaged(GroupRepresentation group) {
-    return realmManager.naming().isManaged(ManagedEntity.GROUP, group.getName());
+    return isManaged(group.getName());
+  }
+
+  private boolean isManaged(String groupName) {
+    return realmManager.naming().isManaged(ManagedEntity.GROUP, groupName);
   }
 
   private static String parentPath(GroupRepresentation group) {
