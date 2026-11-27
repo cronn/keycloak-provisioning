@@ -7,7 +7,7 @@
     "client" : {
       "system-api" : [ "[System] manage" ]
     },
-    "realm" : [ "reader" ]
+    "realm" : [ "uma_authorization" ]
   },
   "containerId" : "[containerId]",
   "description" : null,
@@ -21,7 +21,7 @@
   "composites" : {
     "application" : null,
     "client" : null,
-    "realm" : [ "[System] Holder", "reader" ]
+    "realm" : [ "[System] Holder", "offline_access" ]
   },
   "containerId" : "[containerId]",
   "description" : null,
@@ -37,7 +37,7 @@
   "composites" : {
     "application" : null,
     "client" : {
-      "legacy" : [ "use" ]
+      "realm-management" : [ "view-users" ]
     },
     "realm" : [ ]
   },

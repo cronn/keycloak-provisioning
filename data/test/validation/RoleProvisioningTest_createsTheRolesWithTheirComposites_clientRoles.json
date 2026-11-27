@@ -17,7 +17,7 @@
     "composites" : {
       "application" : null,
       "client" : {
-        "legacy" : [ "use" ],
+        "realm-management" : [ "view-users" ],
         "system-api" : [ "[System] use" ]
       },
       "realm" : [ ]

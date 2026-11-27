@@ -596,7 +596,9 @@ public class RealmManager {
    * matched by name, so a renamed one is recreated and loses its assignments.
    *
    * <p>The declared composites are a role's full set of direct composites. They may name roles of
-   * the same call, in any order, and unmanaged roles that exist. Provision the clients first.
+   * the same call, in any order, and Keycloak's own roles of the realm, of its own clients and of
+   * managed clients, such as {@code offline_access} or those of {@code realm-management}, but no
+   * other unmanaged role. Provision the clients first.
    */
   public ProvisioningResult provisionManagedRoles(
       List<RoleConfig> realmRoles, Map<String, List<RoleConfig>> clientRoles) {

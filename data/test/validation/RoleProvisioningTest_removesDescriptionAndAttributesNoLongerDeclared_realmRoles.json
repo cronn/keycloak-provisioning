@@ -21,7 +21,7 @@
   "composites" : {
     "application" : null,
     "client" : null,
-    "realm" : [ "[System] Holder", "reader" ]
+    "realm" : [ "[System] Holder", "offline_access" ]
   },
   "containerId" : "[containerId]",
   "description" : null,

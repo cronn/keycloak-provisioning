@@ -4,7 +4,6 @@ import de.cronn.keycloak.provisioning.Change.Target;
 import de.cronn.keycloak.provisioning.differ.AbstractDiffer;
 import de.cronn.keycloak.provisioning.differ.RoleRepresentationDiffer;
 import jakarta.ws.rs.NotFoundException;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -31,24 +30,12 @@ public final class RoleAdministration {
 
   private static final Logger log = LoggerFactory.getLogger(RoleAdministration.class);
 
-  /** Keycloak creates it in every client with authorization services enabled. */
-  private static final String UMA_PROTECTION = "uma_protection";
-
-  private static final Set<String> KEYCLOAK_REALM_ROLES =
-      Set.of("offline_access", "uma_authorization");
-
-  private static final Set<String> KEYCLOAK_MASTER_REALM_ROLES = Set.of("admin", "create-realm");
-
-  /** Keycloak marks its per-realm admin clients, e.g. {@code <realm>-realm} in master. */
-  private static final String REALM_CLIENT_ATTRIBUTE = "realm_client";
-
   private final RealmManager realmManager;
-
-  /** Fixed for a realm's lifetime, so read once. */
-  private volatile String defaultRoleName;
+  private final KeycloakProvidedRoles keycloakProvidedRoles;
 
   public RoleAdministration(RealmManager realmManager) {
     this.realmManager = Objects.requireNonNull(realmManager);
+    this.keycloakProvidedRoles = new KeycloakProvidedRoles(realmManager);
   }
 
   /** Creates a realm role with its composites, and returns its id. */
@@ -201,32 +188,11 @@ public final class RoleAdministration {
   private void requireWritableName(RoleWrites writes, RoleRef ref) {
     Validate.notBlank(ref.name(), "role name must not be blank");
     writes.assertOnThisSide(ref);
-    if (isKeycloakProvided(ref)) {
+    if (keycloakProvidedRoles.isKeycloakProvided(
+        ref, ref.isClientRole() ? writes.client(ref.clientId()) : null)) {
       throw new KeycloakException(
           "Role '" + ref + "' is one of Keycloak's own and cannot be changed on demand");
     }
-  }
-
-  private boolean isKeycloakProvided(RoleRef ref) {
-    if (ref.clientId() != null) {
-      return UMA_PROTECTION.equals(ref.name());
-    }
-    if (KEYCLOAK_REALM_ROLES.contains(ref.name())) {
-      return true;
-    }
-    if ("master".equals(realmManager.getRealmName())
-        && KEYCLOAK_MASTER_REALM_ROLES.contains(ref.name())) {
-      return true;
-    }
-    return ref.name().equals(defaultRoleName());
-  }
-
-  private String defaultRoleName() {
-    if (defaultRoleName == null) {
-      defaultRoleName =
-          realmManager.getRealmResource().toRepresentation().getDefaultRole().getName();
-    }
-    return defaultRoleName;
   }
 
   private void requireWritableClient(RoleWrites writes, String clientId) {
@@ -241,12 +207,7 @@ public final class RoleAdministration {
               + clientId
               + "' cannot be changed on demand: it is the provisioning client");
     }
-    boolean isRealmClient =
-        client.getAttributes() != null
-            && "true".equals(client.getAttributes().get(REALM_CLIENT_ATTRIBUTE));
-    if (isRealmClient
-        || Arrays.stream(KeycloakProvidedClient.values())
-            .anyMatch(builtIn -> builtIn.getClientId().equals(clientId))) {
+    if (KeycloakProvidedRoles.isKeycloakProvided(client)) {
       throw new KeycloakException(
           "Roles of client '"
               + clientId
