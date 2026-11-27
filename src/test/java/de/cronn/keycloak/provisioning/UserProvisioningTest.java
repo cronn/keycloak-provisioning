@@ -29,6 +29,10 @@ class UserProvisioningTest extends SharedKeycloakTest {
   private static final String LOGIN_CLIENT = "login";
   private static final String STAFF = ManagedNaming.standard().groupName("Staff").value();
   private static final String EDITORS = ManagedNaming.standard().groupName("Editors").value();
+  private static final String READER = ManagedNaming.standard().roleName("reader").value();
+  private static final String WRITER = ManagedNaming.standard().roleName("writer").value();
+  private static final String USE = ManagedNaming.standard().roleName("use").value();
+  private static final String ADMIN = ManagedNaming.standard().roleName("admin").value();
 
   @Test
   void createsTheConfiguredUsers() {
@@ -415,21 +419,22 @@ class UserProvisioningTest extends SharedKeycloakTest {
     withRealmManager(p -> p.provisionManagedUsers(List.of(userWithRoles("system-alice"))));
     RoleMappingResource roles =
         adminClient().realm(REALM).users().get(findUser("system-alice").getId()).roles();
-    roles.realmLevel().add(List.of(realmRole("writer")));
-    roles.clientLevel(clientUuid("system-api")).add(List.of(clientRole("system-api", "admin")));
+    roles.realmLevel().add(List.of(realmRole(WRITER)));
+    roles.clientLevel(clientUuid("system-api")).add(List.of(clientRole("system-api", ADMIN)));
 
     UserRepresentation reduced = user("system-alice");
-    reduced.setRealmRoles(List.of("reader"));
+    reduced.setRealmRoles(List.of(READER));
     withRealmManager(
         p ->
             assertThat(p.provisionManagedUsers(List.of(reduced)).changes())
                 .extracting(Change::target, Change::name, Change::parent, Change::type)
                 .containsExactlyInAnyOrder(
-                    tuple(Target.USER_REALM_ROLE, "writer", "system-alice", Type.REMOVED),
-                    tuple(Target.USER_CLIENT_ROLE, "system-api:use", "system-alice", Type.REMOVED),
+                    tuple(Target.USER_REALM_ROLE, WRITER, "system-alice", Type.REMOVED),
+                    tuple(
+                        Target.USER_CLIENT_ROLE, "system-api:" + USE, "system-alice", Type.REMOVED),
                     tuple(
                         Target.USER_CLIENT_ROLE,
-                        "system-api:admin",
+                        "system-api:" + ADMIN,
                         "system-alice",
                         Type.REMOVED)));
 
@@ -469,6 +474,43 @@ class UserProvisioningTest extends SharedKeycloakTest {
     assertThat(usernames()).doesNotContain("system-alice");
   }
 
+  /** On-demand administration could delete or rename it under the user. */
+  @Test
+  void rejectsARoleProvisioningDoesNotKeepBeforeTheFirstWrite() {
+    createRolesToGrant();
+    RoleRepresentation buy = new RoleRepresentation();
+    buy.setName("buy");
+    adminClient().realm(REALM).clients().get(clientUuid("system-api")).roles().create(buy);
+    UserRepresentation user = user("system-alice");
+    user.setClientRoles(Map.of("system-api", List.of("buy")));
+
+    assertThatThrownBy(() -> withRealmManager(p -> p.provisionManagedUsers(List.of(user))))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessageContaining(
+            "User 'system-alice' declares role 'buy' of client 'system-api', which provisioning"
+                + " does not keep");
+
+    assertThat(usernames()).doesNotContain("system-alice");
+  }
+
+  @Test
+  void grantsKeycloaksOwnRoles() {
+    UserRepresentation user = user("system-alice");
+    user.setRealmRoles(List.of("offline_access"));
+    user.setClientRoles(Map.of("realm-management", List.of("view-users")));
+
+    withRealmManager(p -> p.provisionManagedUsers(List.of(user)));
+
+    RoleMappingResource roles =
+        adminClient().realm(REALM).users().get(findUser("system-alice").getId()).roles();
+    assertThat(roles.realmLevel().listAll())
+        .extracting(RoleRepresentation::getName)
+        .contains("offline_access");
+    assertThat(roles.clientLevel(clientUuid("realm-management")).listAll())
+        .extracting(RoleRepresentation::getName)
+        .containsExactly("view-users");
+  }
+
   @Test
   void rejectsTheDefaultRole() {
     UserRepresentation withDefaultRole = user("system-alice");
@@ -481,7 +523,7 @@ class UserProvisioningTest extends SharedKeycloakTest {
   }
 
   private void createRolesToGrant() {
-    for (String name : List.of("reader", "writer")) {
+    for (String name : List.of(READER, WRITER)) {
       RoleRepresentation role = new RoleRepresentation();
       role.setName(name);
       adminClient().realm(REALM).roles().create(role);
@@ -489,7 +531,7 @@ class UserProvisioningTest extends SharedKeycloakTest {
     ClientRepresentation api = new ClientRepresentation();
     api.setClientId("system-api");
     adminClient().realm(REALM).clients().create(api).close();
-    for (String name : List.of("use", "admin")) {
+    for (String name : List.of(USE, ADMIN)) {
       RoleRepresentation role = new RoleRepresentation();
       role.setName(name);
       adminClient().realm(REALM).clients().get(clientUuid("system-api")).roles().create(role);
@@ -498,8 +540,8 @@ class UserProvisioningTest extends SharedKeycloakTest {
 
   private static UserRepresentation userWithRoles(String username) {
     UserRepresentation user = user(username);
-    user.setRealmRoles(List.of("reader"));
-    user.setClientRoles(Map.of("system-api", List.of("use")));
+    user.setRealmRoles(List.of(READER));
+    user.setClientRoles(Map.of("system-api", List.of(USE)));
     return user;
   }
 

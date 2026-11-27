@@ -30,7 +30,7 @@
     "name" : "[System] Editors",
     "parentId" : null,
     "path" : "/[System] Staff/[System] Editors",
-    "realmRoles" : [ "writer" ],
+    "realmRoles" : [ "[System] writer" ],
     "subGroupCount" : 0,
     "subGroups" : [ ]
   } ]

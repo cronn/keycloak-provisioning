@@ -21,7 +21,8 @@ import org.keycloak.representations.idm.RoleRepresentation;
 /**
  * Brings the direct role mappings of whatever Keycloak maps roles onto — a group, a user, a
  * client's scope — to a declared set of realm and client roles. The declared roles are resolved up
- * front, so an unknown one fails before the caller's first write.
+ * front, so an unknown one fails before the caller's first write, as does one a provisioned holder
+ * may not be given (see {@link RolesKeptByProvisioning}).
  */
 final class RoleMappings {
 
@@ -29,16 +30,29 @@ final class RoleMappings {
   private final Changes changes;
   private final Target realmTarget;
   private final Target clientTarget;
+
+  /** {@code null} for holders created on demand, which may be given any role. */
+  private final RolesKeptByProvisioning keptRoles;
+
   private final Map<RoleRef, RoleRepresentation> resolved = new LinkedHashMap<>();
 
-  private final Map<String, String> clientUuidsByClientId = new LinkedHashMap<>();
+  private final Map<String, ClientRepresentation> clientsByClientId = new LinkedHashMap<>();
 
+  /**
+   * @param provisioned whether the holders are provisioned, so that they may only be given roles
+   *     provisioning keeps
+   */
   RoleMappings(
-      RealmManager realmManager, Changes changes, Target realmTarget, Target clientTarget) {
+      RealmManager realmManager,
+      Changes changes,
+      Target realmTarget,
+      Target clientTarget,
+      boolean provisioned) {
     this.realmManager = realmManager;
     this.changes = changes;
     this.realmTarget = realmTarget;
     this.clientTarget = clientTarget;
+    this.keptRoles = provisioned ? new RolesKeptByProvisioning(realmManager) : null;
   }
 
   /**
@@ -49,21 +63,21 @@ final class RoleMappings {
       if (resolved.containsKey(ref)) {
         continue;
       }
+      ClientRepresentation client = ref.isClientRole() ? client(owner, ref.clientId()) : null;
       RolesResource roles =
-          ref.isClientRole()
-              ? realmManager
-                  .getRealmResource()
-                  .clients()
-                  .get(clientUuid(owner, ref.clientId()))
-                  .roles()
+          client != null
+              ? realmManager.getRealmResource().clients().get(client.getId()).roles()
               : realmManager.getRealmResource().roles();
-      resolved.put(
-          ref,
+      RoleRepresentation role =
           findRole(roles, ref.name())
               .orElseThrow(
                   () ->
                       new KeycloakException(
-                          owner + " declares " + describe(ref) + ", which does not exist")));
+                          owner + " declares " + describe(ref) + ", which does not exist"));
+      if (keptRoles != null) {
+        keptRoles.assertKept(owner + " declares " + describe(ref), ref, client);
+      }
+      resolved.put(ref, role);
     }
   }
 
@@ -147,13 +161,12 @@ final class RoleMappings {
         : "realm role '" + ref.name() + "'";
   }
 
-  private String clientUuid(String owner, String clientId) {
-    return clientUuidsByClientId.computeIfAbsent(
+  private ClientRepresentation client(String owner, String clientId) {
+    return clientsByClientId.computeIfAbsent(
         clientId,
         id ->
             realmManager.getRealmResource().clients().findByClientId(id).stream()
                 .findFirst()
-                .map(ClientRepresentation::getId)
                 .orElseThrow(
                     () ->
                         new KeycloakException(

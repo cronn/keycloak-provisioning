@@ -373,20 +373,21 @@ class RoleProvisioningTest extends SharedKeycloakTest {
         .hasMessage(
             "Role '"
                 + name("Admin")
-                + "' declares composite 'reader', which is neither managed nor one of Keycloak's"
-                + " own: a managed role can only include roles that are");
+                + "' declares composite 'reader', which provisioning does not keep: only managed"
+                + " roles and Keycloak's own roles of the realm, of its own clients and of managed"
+                + " clients can be referred to");
     assertThatThrownBy(
             () -> withRealmManager(rm -> rm.provisionManagedRoles(unmanagedClientRole, Map.of())))
         .isInstanceOf(KeycloakException.class)
         .hasMessageContaining("'" + LEGACY + ":use'")
-        .hasMessageContaining("neither managed nor one of Keycloak's own");
+        .hasMessageContaining("which provisioning does not keep");
     assertThatThrownBy(
             () ->
                 withRealmManager(
                     rm -> rm.provisionManagedRoles(unprefixedRoleOfManagedClient, Map.of())))
         .isInstanceOf(KeycloakException.class)
         .hasMessageContaining("'" + API + ":buy'")
-        .hasMessageContaining("neither managed nor one of Keycloak's own");
+        .hasMessageContaining("which provisioning does not keep");
 
     assertThat(realmRoleNames()).doesNotContain(name("Admin"));
   }
@@ -403,11 +404,11 @@ class RoleProvisioningTest extends SharedKeycloakTest {
 
     assertThatThrownBy(() -> withRealmManager(rm -> rm.provisionManagedRoles(roles, Map.of())))
         .isInstanceOf(KeycloakException.class)
-        .hasMessage(
+        .hasMessageContaining(
             "Role '"
                 + name("Admin")
-                + "' declares composite 'legacy-authz:uma_protection' of unmanaged client"
-                + " 'legacy-authz', which could be deleted on demand and take the role with it");
+                + "' declares composite 'legacy-authz:uma_protection', which provisioning does not"
+                + " keep");
 
     assertThat(realmRoleNames()).doesNotContain(name("Admin"));
   }

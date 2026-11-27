@@ -29,7 +29,8 @@ final class RoleScopeProvisioning {
         .filter(naming::isManaged)
         .forEach(client -> managedByClientId.put(client.getClientId(), client));
     RoleMappings roleMappings =
-        new RoleMappings(realmManager, changes, Target.SCOPE_REALM_ROLE, Target.SCOPE_CLIENT_ROLE);
+        new RoleMappings(
+            realmManager, changes, Target.SCOPE_REALM_ROLE, Target.SCOPE_CLIENT_ROLE, true);
     Map<String, RoleScopeConfig> scopesByClientId = new LinkedHashMap<>();
     for (RoleScopeConfig scope : scopes) {
       assertRoleScopeIsProvisionable(scope, managedByClientId.get(scope.clientId()));

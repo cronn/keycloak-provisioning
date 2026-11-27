@@ -39,7 +39,8 @@ final class GroupTrees {
     this.managed = managed;
     this.changes = changes;
     this.roleMappings =
-        new RoleMappings(realmManager, changes, Target.GROUP_REALM_ROLE, Target.GROUP_CLIENT_ROLE);
+        new RoleMappings(
+            realmManager, changes, Target.GROUP_REALM_ROLE, Target.GROUP_CLIENT_ROLE, managed);
     assertNames(groups, parentPath);
     resolveDeclaredRoles(groups, parentPath);
   }

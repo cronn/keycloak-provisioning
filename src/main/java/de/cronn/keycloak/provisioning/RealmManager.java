@@ -596,9 +596,13 @@ public class RealmManager {
    * matched by name, so a renamed one is recreated and loses its assignments.
    *
    * <p>The declared composites are a role's full set of direct composites. They may name roles of
-   * the same call, in any order, and Keycloak's own roles of the realm, of its own clients and of
-   * managed clients, such as {@code offline_access} or those of {@code realm-management}, but no
-   * other unmanaged role. Provision the clients first.
+   * the same call, in any order, and Keycloak's own roles. Provision the clients first.
+   *
+   * <p>Whatever is provisioned can only refer to roles every run leaves in place: managed roles,
+   * and Keycloak's own roles of the realm, of its own clients and of managed clients, such as
+   * {@code offline_access}, every role of {@code realm-management} or {@code uma_protection} of a
+   * managed client. That holds for composites as well as for the roles of managed users, groups and
+   * role scopes. Any other role could be deleted or renamed on demand or by hand.
    */
   public ProvisioningResult provisionManagedRoles(
       List<RoleConfig> realmRoles, Map<String, List<RoleConfig>> clientRoles) {
@@ -612,7 +616,8 @@ public class RealmManager {
    * Groups are matched by name, so a renamed or moved group is deleted and created anew, and its
    * members lose the membership.
    *
-   * <p>The declared realm and client roles are a group's full set of direct role mappings.
+   * <p>The declared realm and client roles are a group's full set of direct role mappings. They
+   * have to be managed or Keycloak's own, see {@link #provisionManagedRoles}.
    *
    * @param groups the desired managed groups
    * @return the provisioning result
@@ -633,7 +638,8 @@ public class RealmManager {
    * Provisions the roles every managed client is scoped for, so that a client with {@code
    * fullScopeAllowed=false} — the default here — gets those of the user's roles into its tokens.
    * The declared roles are a client's full set, and a managed client not in the list gets none. A
-   * composite brings everything it includes along. Provision the clients and the roles first.
+   * composite brings everything it includes along. The roles have to be managed or Keycloak's own,
+   * see {@link #provisionManagedRoles}. Provision the clients and the roles first.
    */
   public ProvisioningResult provisionManagedClientRoleScopes(List<RoleScopeConfig> scopes) {
     return new RoleScopeProvisioning(this, changes()).provision(scopes);
@@ -652,8 +658,9 @@ public class RealmManager {
    *
    * <p>The declared {@code realmRoles}, {@code clientRoles} and {@code groups}, the latter by path
    * such as {@code /parent/child}, are a user's full set of direct role mappings and memberships;
-   * only the realm's default role is left alone. The groups have to be managed and to exist, so
-   * provision them first.
+   * only the realm's default role is left alone. The roles have to be managed or Keycloak's own,
+   * see {@link #provisionManagedRoles}. The groups have to be managed and to exist, so provision
+   * them first.
    *
    * <p>Usernames and emails have to be lower-case — see {@link UserFields}.
    *
@@ -670,7 +677,7 @@ public class RealmManager {
     }
     Changes changes = changes();
     RoleMappings roleMappings =
-        new RoleMappings(this, changes, Target.USER_REALM_ROLE, Target.USER_CLIENT_ROLE);
+        new RoleMappings(this, changes, Target.USER_REALM_ROLE, Target.USER_CLIENT_ROLE, true);
     GroupMemberships memberships = new GroupMemberships(this, changes);
     RoleRepresentation defaultRole = getRealmResource().toRepresentation().getDefaultRole();
     for (UserRepresentation user : users) {

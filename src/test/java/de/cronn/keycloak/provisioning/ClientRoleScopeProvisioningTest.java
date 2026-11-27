@@ -125,6 +125,35 @@ class ClientRoleScopeProvisioningTest extends SharedKeycloakTest {
     withRealmManager(this::validateRoleScopeMappings);
   }
 
+  /** On-demand administration could delete the client, and its role with it. */
+  @Test
+  void rejectsARoleProvisioningDoesNotKeepBeforeTheFirstWrite() {
+    RoleRepresentation read = new RoleRepresentation();
+    read.setName("read");
+    realm()
+        .clients()
+        .get(realm().clients().findByClientId(UNMANAGED).getFirst().getId())
+        .roles()
+        .create(read);
+    RoleScopeConfig scope =
+        RoleScopeConfig.builder(APP)
+            .realmRoles(role("Admin"))
+            .clientRoles(UNMANAGED, "read")
+            .build();
+
+    assertThatThrownBy(
+            () -> withRealmManager(rm -> rm.provisionManagedClientRoleScopes(List.of(scope))))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessageContaining(
+            "The role scope of client '"
+                + APP
+                + "' declares role 'read' of client '"
+                + UNMANAGED
+                + "', which provisioning does not keep");
+
+    assertThat(scopeMappings(APP).realmLevel().listAll()).isEmpty();
+  }
+
   @Test
   void rejectsAnUnknownRoleBeforeTheFirstWrite() {
     RoleScopeConfig unknownRealmRole =
