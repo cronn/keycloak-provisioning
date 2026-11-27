@@ -2,6 +2,7 @@ package de.cronn.keycloak.provisioning;
 
 import de.cronn.keycloak.provisioning.Change.Target;
 import jakarta.ws.rs.NotFoundException;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -74,22 +75,18 @@ final class GroupMemberships {
    * reaches a prefixed group below an unmanaged one.
    */
   private void assertGroupIsManaged(String owner, String path, GroupRepresentation group) {
-    GroupRepresentation current = group;
-    while (current != null) {
-      if (!naming.isManaged(current)) {
-        throw new KeycloakException(
-            owner
-                + " declares group '"
-                + path
-                + "', which is not managed: a provisioned user can only join provisioned groups,"
-                + " whose names carry the prefix '"
-                + naming.prefix(ManagedNaming.ManagedEntity.GROUP)
-                + "' at every level");
-      }
-      current =
-          current.getParentId() == null
-              ? null
-              : realmManager.getGroupResource(current.getParentId()).toRepresentation();
+    boolean managed =
+        Arrays.stream(group.getPath().substring(1).split("/", -1))
+            .allMatch(name -> naming.isManaged(ManagedNaming.ManagedEntity.GROUP, name));
+    if (!managed) {
+      throw new KeycloakException(
+          owner
+              + " declares group '"
+              + path
+              + "', which is not managed: a provisioned user can only join provisioned groups,"
+              + " whose names carry the prefix '"
+              + naming.prefix(ManagedNaming.ManagedEntity.GROUP)
+              + "' at every level");
     }
   }
 }
