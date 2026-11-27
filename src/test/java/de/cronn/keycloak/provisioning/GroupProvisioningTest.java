@@ -23,17 +23,23 @@ class GroupProvisioningTest extends SharedKeycloakTest {
 
   private static final ManagedNaming NAMING = ManagedNaming.standard();
 
+  private static final String READER = role("reader");
+  private static final String WRITER = role("writer");
+  private static final String AUDITOR = role("auditor");
+  private static final String USE = role("use");
+  private static final String ADMIN = role("admin");
+
   @BeforeEach
   void createRoles() {
-    List.of("reader", "writer", "auditor")
+    List.of(READER, WRITER, AUDITOR)
         .forEach(
             name -> {
               RoleRepresentation role = new RoleRepresentation();
               role.setName(name);
               realm().roles().create(role);
             });
-    createClientWithRoles("system-api", "use", "admin");
-    createClientWithRoles("system-other", "use");
+    createClientWithRoles("system-api", USE, ADMIN);
+    createClientWithRoles("system-other", USE);
   }
 
   @Test
@@ -51,22 +57,19 @@ class GroupProvisioningTest extends SharedKeycloakTest {
                 .extracting(Change::target, Change::name, Change::parent, Change::type)
                 .containsExactly(
                     tuple(Target.GROUP, name("Staff"), null, Type.ADDED),
-                    tuple(Target.GROUP_REALM_ROLE, "reader", path("Staff"), Type.ADDED),
-                    tuple(Target.GROUP_CLIENT_ROLE, "system-api:use", path("Staff"), Type.ADDED),
+                    tuple(Target.GROUP_REALM_ROLE, READER, path("Staff"), Type.ADDED),
+                    tuple(Target.GROUP_CLIENT_ROLE, "system-api:" + USE, path("Staff"), Type.ADDED),
                     tuple(Target.GROUP, name("Editors"), path("Staff"), Type.ADDED),
                     tuple(Target.GROUP, name("Auditors"), path("Staff"), Type.ADDED),
-                    tuple(Target.GROUP_REALM_ROLE, "writer", path("Staff", "Editors"), Type.ADDED),
+                    tuple(Target.GROUP_REALM_ROLE, WRITER, path("Staff", "Editors"), Type.ADDED),
                     tuple(Target.GROUP, name("Senior"), path("Staff", "Editors"), Type.ADDED),
                     tuple(
                         Target.GROUP_CLIENT_ROLE,
-                        "system-api:admin",
+                        "system-api:" + ADMIN,
                         path("Staff", "Editors", "Senior"),
                         Type.ADDED),
                     tuple(
-                        Target.GROUP_REALM_ROLE,
-                        "auditor",
-                        path("Staff", "Auditors"),
-                        Type.ADDED)));
+                        Target.GROUP_REALM_ROLE, AUDITOR, path("Staff", "Auditors"), Type.ADDED)));
   }
 
   @Test
@@ -100,7 +103,7 @@ class GroupProvisioningTest extends SharedKeycloakTest {
 
     GroupConfig pruned =
         GroupConfig.builder(name("Staff"))
-            .subGroups(GroupConfig.builder(name("Editors")).realmRoles("writer").build())
+            .subGroups(GroupConfig.builder(name("Editors")).realmRoles(WRITER).build())
             .build();
     withRealmManager(rm -> rm.provisionManagedGroups(List.of(pruned)));
 
@@ -144,8 +147,8 @@ class GroupProvisioningTest extends SharedKeycloakTest {
 
     GroupConfig staff =
         GroupConfig.builder(name("Staff"))
-            .realmRoles("reader")
-            .clientRoles("system-api", "use")
+            .realmRoles(READER)
+            .clientRoles("system-api", USE)
             .subGroups(editors(), auditors())
             .build();
     withRealmManager(
@@ -162,9 +165,9 @@ class GroupProvisioningTest extends SharedKeycloakTest {
     withRealmManager(rm -> rm.provisionManagedGroups(List.of(staffTree())));
     roleMappings(path("Staff"))
         .realmLevel()
-        .add(List.of(realm().roles().get("auditor").toRepresentation()));
+        .add(List.of(realm().roles().get(AUDITOR).toRepresentation()));
 
-    withRealmManager(rm -> rm.provisionManagedGroups(List.of(staffWith("writer", "use"))));
+    withRealmManager(rm -> rm.provisionManagedGroups(List.of(staffWith(WRITER, USE))));
 
     withRealmManager(this::validateGroups);
   }
@@ -172,9 +175,9 @@ class GroupProvisioningTest extends SharedKeycloakTest {
   @Test
   void replacesTheClientRolesOfAGroup() {
     withRealmManager(rm -> rm.provisionManagedGroups(List.of(staffTree())));
-    mapClientRole(path("Staff"), "system-other", "use");
+    mapClientRole(path("Staff"), "system-other", USE);
 
-    withRealmManager(rm -> rm.provisionManagedGroups(List.of(staffWith("reader", "admin"))));
+    withRealmManager(rm -> rm.provisionManagedGroups(List.of(staffWith(READER, ADMIN))));
 
     withRealmManager(this::validateGroups);
   }
@@ -230,6 +233,27 @@ class GroupProvisioningTest extends SharedKeycloakTest {
     assertThat(topLevelGroupNames()).isEmpty();
   }
 
+  /** On-demand administration could delete or rename it under the group. */
+  @Test
+  void rejectsARoleProvisioningDoesNotKeepBeforeTheFirstWrite() {
+    RoleRepresentation customer = new RoleRepresentation();
+    customer.setName("customer");
+    realm().roles().create(customer);
+    GroupConfig staff =
+        GroupConfig.builder(name("Staff"))
+            .subGroups(GroupConfig.builder(name("Editors")).realmRoles("customer").build())
+            .build();
+
+    assertThatThrownBy(() -> withRealmManager(rm -> rm.provisionManagedGroups(List.of(staff))))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessageContaining(
+            "Group '"
+                + path("Staff", "Editors")
+                + "' declares realm role 'customer', which provisioning does not keep");
+
+    assertThat(topLevelGroupNames()).isEmpty();
+  }
+
   @Test
   void rejectsSiblingsWithTheSameName() {
     GroupConfig duplicated =
@@ -257,8 +281,8 @@ class GroupProvisioningTest extends SharedKeycloakTest {
     return GroupConfig.builder(name("Staff"))
         .description("Everyone employed")
         .attribute("cost-center", "b", "a")
-        .realmRoles("reader")
-        .clientRoles("system-api", "use")
+        .realmRoles(READER)
+        .clientRoles("system-api", USE)
         .subGroups(editors(), auditors())
         .build();
   }
@@ -275,17 +299,21 @@ class GroupProvisioningTest extends SharedKeycloakTest {
 
   private static GroupConfig editors() {
     return GroupConfig.builder(name("Editors"))
-        .realmRoles("writer")
-        .subGroups(GroupConfig.builder(name("Senior")).clientRoles("system-api", "admin").build())
+        .realmRoles(WRITER)
+        .subGroups(GroupConfig.builder(name("Senior")).clientRoles("system-api", ADMIN).build())
         .build();
   }
 
   private static GroupConfig auditors() {
-    return GroupConfig.builder(name("Auditors")).realmRoles("auditor").build();
+    return GroupConfig.builder(name("Auditors")).realmRoles(AUDITOR).build();
   }
 
   private static String name(String unprefixed) {
     return NAMING.groupName(unprefixed).value();
+  }
+
+  private static String role(String unprefixed) {
+    return NAMING.roleName(unprefixed).value();
   }
 
   private static String path(String... unprefixedNames) {

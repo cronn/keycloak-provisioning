@@ -23,12 +23,12 @@ final class RoleProvisioning {
 
   private final ManagedNaming naming;
   private final RoleWrites writes;
-  private final KeycloakProvidedRoles keycloakProvidedRoles;
+  private final RolesKeptByProvisioning keptRoles;
 
   RoleProvisioning(RealmManager realmManager, Changes changes) {
     this.naming = realmManager.naming();
     this.writes = new RoleWrites(realmManager, true, changes);
-    this.keycloakProvidedRoles = new KeycloakProvidedRoles(realmManager);
+    this.keptRoles = new RolesKeptByProvisioning(realmManager);
   }
 
   ProvisioningResult provision(
@@ -108,9 +108,8 @@ final class RoleProvisioning {
 
   /**
    * A managed role that is not declared would be deleted by this very run, so it cannot be a
-   * composite of one that is. Nor can an unmanaged role other than Keycloak's own: on-demand
-   * administration could delete or rename it, and the next run would fail on it. The same goes for
-   * {@code uma_protection} of an unmanaged client, which goes with its client.
+   * composite of one that is. Nor can a role provisioning does not keep: see {@link
+   * RolesKeptByProvisioning}.
    */
   private void assertCompositesResolve(RoleRef ref, RoleConfig role, Set<RoleRef> declared) {
     for (RoleRef composite : RoleWrites.composites(role)) {
@@ -118,38 +117,17 @@ final class RoleProvisioning {
         continue;
       }
       RoleRepresentation existing = writes.resolveComposite(ref, composite);
-      ClientRepresentation client =
-          composite.isClientRole() ? writes.client(composite.clientId()) : null;
-      if (keycloakProvidedRoles.isKeycloakProvided(composite, client)) {
-        if (isManagedContainer(composite.clientId())
-            || KeycloakProvidedRoles.isKeycloakProvided(client)) {
-          continue;
-        }
-        throw new KeycloakException(
-            "Role '"
-                + ref
-                + "' declares composite '"
-                + composite
-                + "' of unmanaged client '"
-                + composite.clientId()
-                + "', which could be deleted on demand and take the role with it");
-      }
+      String declaration = "Role '" + ref + "' declares composite '" + composite + "'";
       if (isManagedContainer(composite.clientId()) && naming.isManaged(existing)) {
         throw new KeycloakException(
-            "Role '"
-                + ref
-                + "' declares composite '"
-                + composite
-                + "', which carries the managed prefix but is not declared, so this run would"
+            declaration
+                + ", which carries the managed prefix but is not declared, so this run would"
                 + " delete it");
       }
-      throw new KeycloakException(
-          "Role '"
-              + ref
-              + "' declares composite '"
-              + composite
-              + "', which is neither managed nor one of Keycloak's own: a managed role can only"
-              + " include roles that are");
+      keptRoles.assertKept(
+          declaration,
+          composite,
+          composite.isClientRole() ? writes.client(composite.clientId()) : null);
     }
   }
 

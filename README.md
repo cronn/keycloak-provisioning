@@ -483,7 +483,7 @@ client's own roles are always in its scope, again with everything they include �
 pull another client's roles into a token that way, and that client into its audience.
 
 The declared roles are a client's full set, and a managed client the list does not name is scoped
-for none. A client with `fullScopeAllowed=true` cannot declare any, as they would change nothing.
+for none. They have to be managed or Keycloak's own (see [Roles](#-roles)). A client with `fullScopeAllowed=true` cannot declare any, as they would change nothing.
 To opt back into Keycloak's default anyway:
 
 ```java
@@ -535,12 +535,20 @@ The map holds the roles of each managed client by its client id.
 
 Every role is written before any composite, so the order of the declarations does not matter. A
 role's declared composites are its full set of direct composites; they may name managed roles of
-the same call and Keycloak's own roles, such as `offline_access`, the realm's default role, the
-roles of `realm-management` or `uma_protection` of a managed client. A managed role that is not
-declared cannot be a composite, since the same run deletes it, and neither can any other unmanaged
-role: one created on demand or by hand, or `uma_protection` of an unmanaged client, could be
-deleted or renamed under the managed role. Nor can a cycle — Keycloak accepts one, even a role
-including itself.
+the same call and Keycloak's own roles. A managed role that is not declared cannot be a composite,
+since the same run deletes it, and neither can a cycle among the declared roles — Keycloak accepts
+one, even a role including itself.
+
+Whatever is provisioned can only refer to roles every run leaves in place — as a composite, or as a
+role of a managed user, group or role scope:
+
+- managed roles, of the realm and of managed clients;
+- Keycloak's own roles: `offline_access`, `uma_authorization` and the realm's default role, `admin`
+  and `create-realm` in master, every role of Keycloak's own clients such as `realm-management`,
+  `account` or `broker`, and `uma_protection` of a managed client.
+
+Any other role, created on demand or by hand, could be deleted or renamed under them, and the next
+run would fail on it. So is `uma_protection` of an unmanaged client, which goes with its client.
 
 Client roles are provisioned only on managed clients, and there too only those carrying the prefix:
 roles added by hand stay, as does `uma_protection`, which Keycloak gives a client with authorization
@@ -567,12 +575,12 @@ ManagedNaming naming = ManagedNaming.standard();
 realmManager.provisionManagedGroups(
     List.of(
         GroupConfig.builder(naming.groupName("Staff").value())
-            .realmRoles("reader")
-            .clientRoles("system-api", "use")
+            .realmRoles(naming.roleName("Reader").value())
+            .clientRoles("system-api", naming.roleName("use").value())
             .attribute("cost-center", "4711")
             .subGroups(
                 GroupConfig.builder(naming.groupName("Editors").value())
-                    .realmRoles("writer")
+                    .realmRoles(naming.roleName("Writer").value())
                     .build())
             .build()));
 
@@ -581,8 +589,9 @@ groups.findGroupByPath("/[System] Staff/[System] Editors")
     .ifPresent(group -> groups.addMember(group.getId(), userId));
 ```
 
-A group's declared realm and client roles are its full set of direct role mappings. The roles, and
-the clients they belong to, have to exist before the groups that reference them.
+A group's declared realm and client roles are its full set of direct role mappings. They have to be
+managed or Keycloak's own (see [Roles](#-roles)), and the roles, and the clients they belong to,
+have to exist before the groups that reference them.
 
 > [!WARNING]
 > Groups are matched by name. Renaming one, or moving it to another parent, deletes it and creates
@@ -609,8 +618,8 @@ The prefix has to be lower-case, as Keycloak stores usernames that way.
 
 A user's `realmRoles` and `clientRoles` (role names by client id) are its full set of direct role
 mappings, and undeclared means none: a role granted to a provisioned user by hand is taken away on
-the next run. The realm's default role, which Keycloak maps to every user, is left alone and
-cannot be declared. Keycloak ignores both fields when it creates a user, so they are mapped
+the next run. Like a group's, they have to be managed or Keycloak's own (see [Roles](#-roles)).
+The realm's default role, which Keycloak maps to every user, is left alone and cannot be declared. Keycloak ignores both fields when it creates a user, so they are mapped
 through their own endpoints.
 
 A user's `groups`, given by path such as `/[System] Staff/[System] Editors`, are likewise its full

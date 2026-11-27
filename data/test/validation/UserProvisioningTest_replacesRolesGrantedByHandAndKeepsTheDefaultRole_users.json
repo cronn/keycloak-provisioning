@@ -21,7 +21,7 @@
   "lastName" : null,
   "notBefore" : 0,
   "origin" : null,
-  "realmRoles" : [ "default-roles-test", "reader" ],
+  "realmRoles" : [ "[System] reader", "default-roles-test" ],
   "requiredActions" : [ ],
   "self" : null,
   "serviceAccountClientId" : null,

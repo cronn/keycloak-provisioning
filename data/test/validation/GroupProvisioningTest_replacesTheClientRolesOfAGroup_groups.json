@@ -10,14 +10,14 @@
     "cost-center" : [ "b", "a" ]
   },
   "clientRoles" : {
-    "system-api" : [ "admin" ]
+    "system-api" : [ "[System] admin" ]
   },
   "description" : "Everyone employed",
   "id" : "[id]",
   "name" : "[System] Staff",
   "parentId" : null,
   "path" : "/[System] Staff",
-  "realmRoles" : [ "reader" ],
+  "realmRoles" : [ "[System] reader" ],
   "subGroupCount" : 2,
   "subGroups" : [ {
     "access" : {
@@ -34,7 +34,7 @@
     "name" : "[System] Auditors",
     "parentId" : null,
     "path" : "/[System] Staff/[System] Auditors",
-    "realmRoles" : [ "auditor" ],
+    "realmRoles" : [ "[System] auditor" ],
     "subGroupCount" : 0,
     "subGroups" : [ ]
   }, {
@@ -52,7 +52,7 @@
     "name" : "[System] Editors",
     "parentId" : null,
     "path" : "/[System] Staff/[System] Editors",
-    "realmRoles" : [ "writer" ],
+    "realmRoles" : [ "[System] writer" ],
     "subGroupCount" : 1,
     "subGroups" : [ {
       "access" : {
@@ -64,7 +64,7 @@
       },
       "attributes" : { },
       "clientRoles" : {
-        "system-api" : [ "admin" ]
+        "system-api" : [ "[System] admin" ]
       },
       "description" : null,
       "id" : "[id]",
