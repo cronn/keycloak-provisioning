@@ -33,17 +33,33 @@ public final class RoleAdministration {
   private final RealmManager realmManager;
   private final KeycloakProvidedRoles keycloakProvidedRoles;
 
+  /**
+   * Creates the administration on top of a realm manager.
+   *
+   * @param realmManager the manager of the realm to write to
+   */
   public RoleAdministration(RealmManager realmManager) {
     this.realmManager = Objects.requireNonNull(realmManager);
     this.keycloakProvidedRoles = new KeycloakProvidedRoles(realmManager);
   }
 
-  /** Creates a realm role with its composites, and returns its id. */
+  /**
+   * Creates a realm role with its composites, and returns its id.
+   *
+   * @param role the desired role
+   * @return the id of the created role
+   */
   public String createRealmRole(RoleConfig role) {
     return create(writes(), null, role);
   }
 
-  /** Creates a client role with its composites, and returns its id. */
+  /**
+   * Creates a client role with its composites, and returns its id.
+   *
+   * @param clientId the id of the client the role belongs to
+   * @param role the desired role
+   * @return the id of the created role
+   */
   public String createClientRole(String clientId, RoleConfig role) {
     RoleWrites writes = writes();
     requireWritableClient(writes, clientId);
@@ -67,6 +83,9 @@ public final class RoleAdministration {
   /**
    * Brings the role's name, description, attributes and composites to {@code role}. Matched by id,
    * so a new name renames the role and keeps its grants.
+   *
+   * @param roleId the id of the role to change
+   * @param role the desired role
    */
   public void updateRole(String roleId, RoleConfig role) {
     RoleWrites writes = writes();
@@ -82,19 +101,34 @@ public final class RoleAdministration {
     writes.provisionComposites(ref, current, composites);
   }
 
-  /** Keycloak also removes the role from every composite, user, group and client scope. */
+  /**
+   * Keycloak also removes the role from every composite, user, group and client scope.
+   *
+   * @param roleId the id of the role to delete
+   */
   public void deleteRole(String roleId) {
     RoleWrites writes = writes();
     writes.delete(getWritableRole(writes, roleId));
   }
 
-  /** Any realm role, managed or not. */
+  /**
+   * Any realm role, managed or not.
+   *
+   * @param name the role name
+   * @return the role, if it exists
+   */
   public Optional<RoleRepresentation> findRealmRole(String name) {
     Validate.notBlank(name, "role name must not be blank");
     return RoleMappings.findRole(realmManager.getRealmResource().roles(), name);
   }
 
-  /** Any role of any client, managed or not, Keycloak's own included. */
+  /**
+   * Any role of any client, managed or not, Keycloak's own included.
+   *
+   * @param clientId the id of the client the role belongs to
+   * @param name the role name
+   * @return the role, if the client and the role exist
+   */
   public Optional<RoleRepresentation> findClientRole(String clientId, String name) {
     Validate.notBlank(clientId, "clientId must not be blank");
     Validate.notBlank(name, "role name must not be blank");
@@ -106,7 +140,12 @@ public final class RoleAdministration {
                     realmManager.getRealmResource().clients().get(client.getId()).roles(), name));
   }
 
-  /** Any role, managed or not. */
+  /**
+   * Any role, managed or not.
+   *
+   * @param roleId the role id
+   * @return the role, if it exists
+   */
   public Optional<RoleRepresentation> findRoleById(String roleId) {
     Validate.notBlank(roleId, "role id must not be blank");
     try {
@@ -119,6 +158,9 @@ public final class RoleAdministration {
   /**
    * Grants any role, managed or not, directly to a user that is neither managed nor a client's
    * service account.
+   *
+   * @param roleId the id of the role to grant
+   * @param userId the id of the user
    */
   public void grantRole(String roleId, String userId) {
     RoleWrites writes = writes();
@@ -137,6 +179,9 @@ public final class RoleAdministration {
   /**
    * Revokes a role granted directly. One the user holds through a group or a composite stays in
    * effect.
+   *
+   * @param roleId the id of the role to revoke
+   * @param userId the id of the user
    */
   public void revokeRole(String roleId, String userId) {
     RoleWrites writes = writes();

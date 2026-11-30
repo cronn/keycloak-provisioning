@@ -67,6 +67,11 @@ public final class Declared {
    * For the attributes of roles, groups and users. Keycloak stores an attribute's values unordered
    * and skips an update that only reorders them, so the order is ignored. {@code null} on either
    * side stands for {@code keycloakDefault}.
+   *
+   * @param declared the declared attributes, may be null
+   * @param current the current attributes, may be null
+   * @param keycloakDefault the attributes Keycloak uses when unset
+   * @return {@code current} if equivalent to the desired attributes, else the desired attributes
    */
   public static Map<String, List<String>> attributesOrDefault(
       Map<String, List<String>> declared,
