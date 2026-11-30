@@ -71,7 +71,7 @@ dependencies {
     testImplementation("org.assertj:assertj-core:latest.release")
     testImplementation("org.testcontainers:testcontainers")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
-    testImplementation(testFixtures(project))
+    testImplementation(testFixtures(project(path)))
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("ch.qos.logback:logback-classic:latest.release")
@@ -116,17 +116,19 @@ tasks.javadoc {
     }
 }
 
-val sourcesJar by tasks.registering(Jar::class) {
-    archiveClassifier = "sources"
-    from(sourceSets["main"].allSource)
-    dependsOn(tasks.named("classes"))
-}
+val sourcesJar =
+    tasks.register<Jar>("sourcesJar") {
+        archiveClassifier = "sources"
+        from(sourceSets["main"].allSource)
+        dependsOn(tasks.named("classes"))
+    }
 
-val javadocJar by tasks.registering(Jar::class) {
-    archiveClassifier = "javadoc"
-    from(tasks.javadoc.get().destinationDir)
-    dependsOn(tasks.javadoc)
-}
+val javadocJar =
+    tasks.register<Jar>("javadocJar") {
+        archiveClassifier = "javadoc"
+        from(tasks.javadoc.get().destinationDir)
+        dependsOn(tasks.javadoc)
+    }
 
 publishing {
     publications {
