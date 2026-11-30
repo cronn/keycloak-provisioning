@@ -15,13 +15,21 @@ public final class UserFields {
    * holds. Provisioning then compares the configured spelling against the stored one and takes the
    * user for unmanaged, deleting the account it just created. Rejected rather than lower-cased
    * silently, so the configuration says what the realm will contain.
+   *
+   * @param username the configured username
+   * @return the username, unchanged
    */
   public static String requireLowerCaseUsername(String username) {
     Validate.notBlank(username, "username must not be blank");
     return requireLowerCase("username", username);
   }
 
-  /** Undeclared is fine: an email is optional, unlike a username. */
+  /**
+   * Undeclared is fine: an email is optional, unlike a username.
+   *
+   * @param email the configured email, may be {@code null}
+   * @return the email, unchanged
+   */
   public static String requireLowerCaseEmail(String email) {
     return email == null ? null : requireLowerCase("email", email);
   }

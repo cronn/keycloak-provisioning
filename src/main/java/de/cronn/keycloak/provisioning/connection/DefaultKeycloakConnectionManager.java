@@ -11,12 +11,22 @@ import jakarta.ws.rs.NotAuthorizedException;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.keycloak.admin.client.Keycloak;
 
+/**
+ * Connects to Keycloak using the default configuration, bootstrapping a dedicated provisioning
+ * client through the admin CLI client where needed.
+ */
 public final class DefaultKeycloakConnectionManager extends KeycloakConnectionManager {
 
   private static final String MISSING_DPOP_PROOF = "DPoP proof is missing";
 
   private KeycloakProvisioningConnectionManager keycloakProvisioningConnectionManager;
 
+  /**
+   * Connects to Keycloak and closes the connection again if that fails.
+   *
+   * @param config the connection settings
+   * @throws KeycloakException if the connection could not be established
+   */
   public DefaultKeycloakConnectionManager(KeycloakDefaultConnectionConfig config) {
     super(config.clientNaming());
     try {

@@ -6,8 +6,15 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.keycloak.representations.userprofile.config.UPAttribute;
 
+/** Diffs user-profile attributes, matched by name. */
 public class UserProfileAttributeDiffer extends AbstractDiffer<UPAttribute> {
 
+  /**
+   * Creates a differ for user-profile attributes, ignoring the order of permission roles.
+   *
+   * @param target the attributes currently in Keycloak
+   * @param source the declared attributes
+   */
   public UserProfileAttributeDiffer(List<UPAttribute> target, List<UPAttribute> source) {
     super(
         sortPermissions(target),

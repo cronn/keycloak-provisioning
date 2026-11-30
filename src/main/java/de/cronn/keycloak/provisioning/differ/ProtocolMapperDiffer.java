@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import org.keycloak.representations.idm.ProtocolMapperRepresentation;
 
+/** Diffs protocol mappers, matched by name. */
 public class ProtocolMapperDiffer extends AbstractDiffer<ProtocolMapperRepresentation> {
   private static PropertyUpdater<ProtocolMapperRepresentation>
       protocolMapperRepresentationUpdater() {
@@ -37,6 +38,12 @@ public class ProtocolMapperDiffer extends AbstractDiffer<ProtocolMapperRepresent
     }
   }
 
+  /**
+   * Creates a differ for protocol mappers.
+   *
+   * @param target the mappers currently in Keycloak
+   * @param source the declared mappers
+   */
   public ProtocolMapperDiffer(
       List<ProtocolMapperRepresentation> target, List<ProtocolMapperRepresentation> source) {
     super(

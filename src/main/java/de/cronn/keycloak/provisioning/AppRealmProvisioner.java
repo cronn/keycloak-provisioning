@@ -21,6 +21,13 @@ public class AppRealmProvisioner {
   private final RealmManager realmManager;
   private final AppRealmConfig config;
 
+  /**
+   * Creates a provisioner for an application realm.
+   *
+   * @param realmManager the manager of the target realm
+   * @param config the desired realm settings
+   * @throws KeycloakException if the manager targets a different realm than the config
+   */
   public AppRealmProvisioner(RealmManager realmManager, AppRealmConfig config) {
     this.realmManager = Objects.requireNonNull(realmManager);
     this.config = Objects.requireNonNull(config);
@@ -38,6 +45,11 @@ public class AppRealmProvisioner {
     }
   }
 
+  /**
+   * Creates or updates the realm and hardens the built-in clients.
+   *
+   * @return what was changed
+   */
   public ProvisioningResult provision() {
     // admin-cli enables a password grant that bypasses the browser flow and any 2FA in it, which
     // is worth closing in an application realm as much as in master.
@@ -46,6 +58,11 @@ public class AppRealmProvisioner {
         .plus(realmManager.provisionBuiltInClients(config.builtInClients()));
   }
 
+  /**
+   * Returns the manager of the target realm, for provisioning its content.
+   *
+   * @return the realm manager
+   */
   public RealmManager getRealmManager() {
     return realmManager;
   }

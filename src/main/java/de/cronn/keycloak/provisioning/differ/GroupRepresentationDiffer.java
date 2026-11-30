@@ -9,6 +9,11 @@ import org.keycloak.representations.idm.GroupRepresentation;
  */
 public class GroupRepresentationDiffer extends AbstractDiffer<GroupRepresentation> {
 
+  /**
+   * Returns the updater that copies the declared group properties from source to target.
+   *
+   * @return the group property updater
+   */
   public static PropertyUpdater<GroupRepresentation> updater() {
     return (target, source) -> {
       target.setName(source.getName());
@@ -19,6 +24,12 @@ public class GroupRepresentationDiffer extends AbstractDiffer<GroupRepresentatio
     };
   }
 
+  /**
+   * Creates a differ for the groups of one level, matched by name.
+   *
+   * @param target the groups currently in Keycloak
+   * @param source the declared groups
+   */
   public GroupRepresentationDiffer(
       List<GroupRepresentation> target, List<GroupRepresentation> source) {
     super(target, source, updater(), GroupRepresentation::getName);

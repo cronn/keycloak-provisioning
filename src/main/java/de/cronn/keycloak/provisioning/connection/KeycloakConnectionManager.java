@@ -16,22 +16,37 @@ import org.keycloak.admin.client.KeycloakBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/** Holds a connection to a Keycloak server and hands out {@link RealmManager}s that use it. */
 public abstract class KeycloakConnectionManager implements AutoCloseable {
+  /** Connect and read timeout of the HTTP client. */
   protected static final Duration TIMEOUT = Duration.ofSeconds(20);
+
+  /** Logger of the concrete connection manager. */
   protected final Logger log = LoggerFactory.getLogger(getClass());
 
   private final ManagedNaming clientNaming;
 
+  /** Creates a connection manager that manages realms with {@link ManagedNaming#standard()}. */
   protected KeycloakConnectionManager() {
     this(ManagedNaming.standard());
   }
 
+  /**
+   * Creates a connection manager.
+   *
+   * @param clientNaming the naming used for every realm reached through this connection
+   */
   protected KeycloakConnectionManager(ManagedNaming clientNaming) {
     this.clientNaming = Objects.requireNonNull(clientNaming);
     log.info("Connecting to Keycloak using {}", getClass().getSimpleName());
   }
 
-  /** Every realm reached through this connection is managed with the same naming. */
+  /**
+   * Every realm reached through this connection is managed with the same naming.
+   *
+   * @param realmName the name of the realm
+   * @return a manager for the realm
+   */
   public RealmManager realmManager(String realmName) {
     return new RealmManager(getKeycloakClient(), realmName, clientNaming);
   }
@@ -55,6 +70,10 @@ public abstract class KeycloakConnectionManager implements AutoCloseable {
    * {@code httpClientCustomizer} runs after this library's own registrations (timeouts, request
    * logging), so it can add further ones, such as a {@code ClientRequestFilter} to propagate
    * tracing.
+   *
+   * @param serverUrl the Keycloak server URL
+   * @param httpClientCustomizer customizes the HTTP client builder after the library's own setup
+   * @return a builder authenticating against the {@code master} realm
    */
   protected static KeycloakBuilder getDefaultKeycloakBuilder(
       String serverUrl, Consumer<ResteasyClientBuilder> httpClientCustomizer) {
@@ -80,8 +99,14 @@ public abstract class KeycloakConnectionManager implements AutoCloseable {
     return clientBuilder.build();
   }
 
+  /**
+   * Returns the connected Keycloak admin client.
+   *
+   * @return the client
+   */
   public abstract Keycloak getKeycloakClient();
 
+  /** Closes the underlying connection. */
   @Override
   public abstract void close();
 }

@@ -16,6 +16,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
+/**
+ * Compares a target list against a source list, matched by id, and sorts the elements into those to
+ * add, delete, update and leave unmodified.
+ *
+ * @param <T> the element type
+ */
 public class AbstractDiffer<T> {
   private final List<T> target;
   private final List<T> source;
@@ -26,6 +32,14 @@ public class AbstractDiffer<T> {
   private final List<ToUpdate<T>> elementsToUpdate = new ArrayList<>();
   private final List<T> elementsUnmodified = new ArrayList<>();
 
+  /**
+   * Creates a differ and calculates the changes.
+   *
+   * @param target the current elements, which are updated in place where they differ
+   * @param source the desired elements
+   * @param updater copies the desired state onto a current element
+   * @param id derives the id by which elements are matched
+   */
   public AbstractDiffer(
       List<T> target, List<T> source, PropertyUpdater<T> updater, Function<? super T, String> id) {
 
@@ -37,22 +51,48 @@ public class AbstractDiffer<T> {
     calculateChanges();
   }
 
+  /**
+   * Creates a differ that matches elements by {@code toString()} and never updates them.
+   *
+   * @param target the current elements
+   * @param source the desired elements
+   */
   public AbstractDiffer(List<T> target, List<T> source) {
     this(target, source, (a, b) -> {}, T::toString);
   }
 
+  /**
+   * Returns the elements only in the source.
+   *
+   * @return the elements to add
+   */
   public List<T> getElementsToAdd() {
     return elementsToAdd;
   }
 
+  /**
+   * Returns the elements only in the target.
+   *
+   * @return the elements to delete
+   */
   public List<T> getElementsToDelete() {
     return elementsToDelete;
   }
 
+  /**
+   * Returns the elements in both lists that differ.
+   *
+   * @return the elements to update, with their diff
+   */
   public List<ToUpdate<T>> getElementsToUpdate() {
     return elementsToUpdate;
   }
 
+  /**
+   * Returns the elements in both lists that do not differ.
+   *
+   * @return the unmodified elements
+   */
   public List<T> getElementsUnmodified() {
     return elementsUnmodified;
   }
@@ -82,6 +122,12 @@ public class AbstractDiffer<T> {
   /**
    * Applies {@code updater} to {@code current} in place, for an object matched by something other
    * than its name, so that a rename is an update rather than a delete and an add.
+   *
+   * @param <T> the type of the compared object
+   * @param current the current object, modified in place
+   * @param desired the desired state
+   * @param updater copies the desired properties onto the current object
+   * @return the update, or empty if nothing changed
    */
   public static <T> Optional<ToUpdate<T>> compare(
       T current, T desired, PropertyUpdater<T> updater) {
@@ -101,7 +147,14 @@ public class AbstractDiffer<T> {
     return inBoth;
   }
 
-  /** A detached copy, so a caller's representation is never written to. */
+  /**
+   * A detached copy, so a caller's representation is never written to.
+   *
+   * @param <T> the type of the value
+   * @param value the value to copy
+   * @param type the class of the value
+   * @return the copy
+   */
   public static <T> T copyOf(T value, Class<T> type) {
     try {
       return OBJECT_MAPPER.readValue(OBJECT_MAPPER.writeValueAsString(value), type);
@@ -119,6 +172,13 @@ public class AbstractDiffer<T> {
           .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
           .build();
 
+  /**
+   * Serializes a value to indented JSON with sorted properties and map keys.
+   *
+   * @param value the value to serialize
+   * @return the JSON
+   * @throws KeycloakException if serialization fails
+   */
   public static String toJson(Object value) {
     try {
       return OBJECT_MAPPER.writeValueAsString(value);

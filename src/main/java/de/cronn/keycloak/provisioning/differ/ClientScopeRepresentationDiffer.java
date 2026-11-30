@@ -9,6 +9,7 @@ import org.keycloak.representations.idm.ClientScopeRepresentation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/** Diffs client scopes, matched by name, and computes the state to write for a changed one. */
 public class ClientScopeRepresentationDiffer extends AbstractDiffer<ClientScopeRepresentation> {
 
   private static final Logger log = LoggerFactory.getLogger(ClientScopeRepresentationDiffer.class);
@@ -63,6 +64,12 @@ public class ClientScopeRepresentationDiffer extends AbstractDiffer<ClientScopeR
             });
   }
 
+  /**
+   * Creates a differ between the scopes on the server and the declared ones.
+   *
+   * @param target the scopes currently on the server
+   * @param source the declared scopes
+   */
   public ClientScopeRepresentationDiffer(
       List<ClientScopeRepresentation> target, List<ClientScopeRepresentation> source) {
     super(target, source, clientScopeRepresentationUpdater(), ClientScopeRepresentation::getName);

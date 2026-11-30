@@ -25,6 +25,10 @@ import org.keycloak.representations.userprofile.config.UPConfig;
  */
 public final class UserProfileConfig {
 
+  /**
+   * The attributes that are always declared: {@code username}, {@code email}, {@code firstName} and
+   * {@code lastName}, with Keycloak's default settings.
+   */
   public static final List<AttributeConfig> BUILT_IN_ATTRIBUTES =
       List.of(
           AttributeConfig.defaultUsernameBuilder().build(),
@@ -41,6 +45,11 @@ public final class UserProfileConfig {
         builder.userProfileCustomizer == null ? upConfig -> {} : builder.userProfileCustomizer;
   }
 
+  /**
+   * Starts building a user profile configuration.
+   *
+   * @return a new builder
+   */
   public static Builder builder() {
     return new Builder();
   }
@@ -57,6 +66,9 @@ public final class UserProfileConfig {
   }
 
   /**
+   * Returns the attributes declared over the built-in ones.
+   *
+   * @return the attributes
    * @see Builder#attributes
    */
   public List<AttributeConfig> attributes() {
@@ -64,6 +76,9 @@ public final class UserProfileConfig {
   }
 
   /**
+   * Returns the customizer applied last to the user profile configuration.
+   *
+   * @return the customizer
    * @see Builder#userProfileCustomizer
    */
   public Consumer<UPConfig> userProfileCustomizer() {
@@ -77,7 +92,9 @@ public final class UserProfileConfig {
    * user-profile configuration.
    */
   public enum UserProfileRole {
+    /** An ordinary end user. */
     USER,
+    /** An administrative user. */
     ADMIN;
 
     String keycloakRoleName() {
@@ -99,6 +116,14 @@ public final class UserProfileConfig {
    * reaches a token and is used for authorization must not be user-editable. An attribute users
    * fill in themselves needs {@code editableBy} set: Keycloak accepts one that is required for
    * users but not editable by them, and only rejects it when a user opens their profile.
+   *
+   * @param attributeName the attribute's name
+   * @param displayName the display name or message key
+   * @param group the {@code UPGroup} name, or {@code null} for none
+   * @param requiredFor the roles the attribute is required for; {@code null} if for nobody
+   * @param viewableBy the roles that may view the attribute
+   * @param editableBy the roles that may edit the attribute
+   * @param validationRules the validation rules, with distinct rule ids
    */
   public record AttributeConfig(
       String attributeName,
@@ -109,6 +134,7 @@ public final class UserProfileConfig {
       Set<UserProfileRole> editableBy,
       List<ValidationRule> validationRules) {
 
+    /** Applies the defaults described above and validates the attribute. */
     public AttributeConfig {
       Validate.notBlank(attributeName);
       displayName = displayName == null ? attributeName : displayName;
@@ -134,10 +160,21 @@ public final class UserProfileConfig {
       }
     }
 
+    /**
+     * Starts building an attribute.
+     *
+     * @param attributeName the attribute's name
+     * @return a new builder
+     */
     public static Builder builder(String attributeName) {
       return new Builder(attributeName);
     }
 
+    /**
+     * Returns a builder preset with Keycloak's default {@code username} attribute.
+     *
+     * @return a new builder
+     */
     public static Builder defaultUsernameBuilder() {
       return builder("username")
           .displayName("${username}")
@@ -149,6 +186,11 @@ public final class UserProfileConfig {
                   new ValidationRule.Custom("username-prohibited-characters", Map.of())));
     }
 
+    /**
+     * Returns a builder preset with Keycloak's default {@code email} attribute.
+     *
+     * @return a new builder
+     */
     public static Builder defaultEmailBuilder() {
       return builder("email")
           .displayName("${email}")
@@ -160,6 +202,11 @@ public final class UserProfileConfig {
                   new ValidationRule.Length(null, 255)));
     }
 
+    /**
+     * Returns a builder preset with Keycloak's default {@code firstName} attribute.
+     *
+     * @return a new builder
+     */
     public static Builder defaultFirstNameBuilder() {
       return builder("firstName")
           .displayName("${firstName}")
@@ -170,6 +217,11 @@ public final class UserProfileConfig {
                   new ValidationRule.Custom("person-name-prohibited-characters", Map.of())));
     }
 
+    /**
+     * Returns a builder preset with Keycloak's default {@code lastName} attribute.
+     *
+     * @return a new builder
+     */
     public static Builder defaultLastNameBuilder() {
       return builder("lastName")
           .displayName("${lastName}")
@@ -180,6 +232,7 @@ public final class UserProfileConfig {
                   new ValidationRule.Custom("person-name-prohibited-characters", Map.of())));
     }
 
+    /** Builder for {@link AttributeConfig}. */
     public static final class Builder {
       private final String attributeName;
       private String displayName;
@@ -193,37 +246,77 @@ public final class UserProfileConfig {
         this.attributeName = attributeName;
       }
 
+      /**
+       * Sets the display name; defaults to the attribute name.
+       *
+       * @param displayName the display name or a message key such as {@code ${email}}
+       * @return this builder
+       */
       public Builder displayName(String displayName) {
         this.displayName = displayName;
         return this;
       }
 
-      /** The {@code UPGroup} name this attribute belongs to; created automatically if missing. */
+      /**
+       * The {@code UPGroup} name this attribute belongs to; created automatically if missing.
+       *
+       * @param group the name of the group
+       * @return this builder
+       */
       public Builder group(String group) {
         this.group = group;
         return this;
       }
 
+      /**
+       * Sets the roles the attribute is required for; defaults to none.
+       *
+       * @param requiredFor the roles
+       * @return this builder
+       */
       public Builder requiredFor(Set<UserProfileRole> requiredFor) {
         this.requiredFor = requiredFor;
         return this;
       }
 
+      /**
+       * Sets the roles that may view the attribute; defaults to all roles.
+       *
+       * @param viewableBy the roles
+       * @return this builder
+       */
       public Builder viewableBy(Set<UserProfileRole> viewableBy) {
         this.viewableBy = viewableBy;
         return this;
       }
 
+      /**
+       * Sets the roles that may edit the attribute; defaults to admins only.
+       *
+       * @param editableBy the roles
+       * @return this builder
+       */
       public Builder editableBy(Set<UserProfileRole> editableBy) {
         this.editableBy = editableBy;
         return this;
       }
 
+      /**
+       * Sets the validation rules; defaults to none. Each rule id may occur only once.
+       *
+       * @param validationRules the rules
+       * @return this builder
+       */
       public Builder validationRules(List<ValidationRule> validationRules) {
         this.validationRules = validationRules;
         return this;
       }
 
+      /**
+       * Builds the attribute.
+       *
+       * @return the attribute configuration
+       */
       public AttributeConfig build() {
         return new AttributeConfig(
             attributeName,
@@ -243,12 +336,28 @@ public final class UserProfileConfig {
    * #ruleId()}).
    */
   public sealed interface ValidationRule {
+    /**
+     * Returns the Keycloak validator id, which keys the rule in the attribute's validations.
+     *
+     * @return the rule id
+     */
     String ruleId();
 
+    /**
+     * Returns the validator's configuration as Keycloak expects it.
+     *
+     * @return the configuration
+     */
     Map<String, Object> toMap();
 
-    /** Escape hatch for any Keycloak validator id not modeled by a dedicated record below. */
+    /**
+     * Escape hatch for any Keycloak validator id not modeled by a dedicated record below.
+     *
+     * @param ruleId the Keycloak validator id
+     * @param config the validator's configuration; empty if {@code null}
+     */
     record Custom(String ruleId, Map<String, Object> config) implements ValidationRule {
+      /** Validates the rule id and defaults a missing configuration to empty. */
       public Custom {
         Validate.notBlank(ruleId);
         config = config == null ? Map.of() : Map.copyOf(config);
@@ -260,6 +369,12 @@ public final class UserProfileConfig {
       }
     }
 
+    /**
+     * The {@code length} validator.
+     *
+     * @param min the minimum length, or {@code null} for none
+     * @param max the maximum length, or {@code null} for none
+     */
     record Length(Integer min, Integer max) implements ValidationRule {
       @Override
       public String ruleId() {
@@ -278,7 +393,14 @@ public final class UserProfileConfig {
       }
     }
 
+    /**
+     * The {@code pattern} validator.
+     *
+     * @param regex the regular expression the value has to match
+     * @param errorMessageKey the message key shown on mismatch, or {@code null} for none
+     */
     record Pattern(String regex, String errorMessageKey) implements ValidationRule {
+      /** Validates that the regular expression is not blank. */
       public Pattern {
         Validate.notBlank(regex);
       }
@@ -296,6 +418,7 @@ public final class UserProfileConfig {
     }
   }
 
+  /** Builder for {@link UserProfileConfig}. */
   public static final class Builder {
     private List<AttributeConfig> attributes;
     private Set<KeycloakProvidedUserAttribute> removedBuiltInAttributes = Set.of();
@@ -307,6 +430,9 @@ public final class UserProfileConfig {
      * Merged over {@link UserProfileConfig#BUILT_IN_ATTRIBUTES} by attribute name: a declared
      * attribute overrides its built-in default, the rest keep theirs. Use {@link
      * AttributeConfig#defaultEmailBuilder()} and friends as a basis when overriding one.
+     *
+     * @param attributes the attributes to declare
+     * @return this builder
      */
     public Builder attributes(List<AttributeConfig> attributes) {
       this.attributes = attributes;
@@ -316,6 +442,9 @@ public final class UserProfileConfig {
     /**
      * Drops built-in attributes rather than overriding them, applied after {@link
      * #attributes(List)} regardless of call order.
+     *
+     * @param attributes the built-in attributes to drop
+     * @return this builder
      */
     public Builder withoutBuiltInAttributes(KeycloakProvidedUserAttribute... attributes) {
       Set<KeycloakProvidedUserAttribute> removed = Set.of(attributes);
@@ -332,12 +461,20 @@ public final class UserProfileConfig {
     /**
      * Applied last, after all other defaults, directly to the {@link UPConfig} that is about to be
      * saved. Use this to set anything not covered by a dedicated option above.
+     *
+     * @param userProfileCustomizer the customizer
+     * @return this builder
      */
     public Builder userProfileCustomizer(Consumer<UPConfig> userProfileCustomizer) {
       this.userProfileCustomizer = userProfileCustomizer;
       return this;
     }
 
+    /**
+     * Builds the configuration.
+     *
+     * @return the user profile configuration
+     */
     public UserProfileConfig build() {
       return new UserProfileConfig(this);
     }

@@ -38,16 +38,32 @@ public final class GroupAdministration {
 
   private final RealmManager realmManager;
 
+  /**
+   * Creates the administration on top of a realm manager.
+   *
+   * @param realmManager the manager of the realm to write to
+   */
   public GroupAdministration(RealmManager realmManager) {
     this.realmManager = Objects.requireNonNull(realmManager);
   }
 
-  /** Creates a top-level group with its sub-groups and role mappings, and returns its id. */
+  /**
+   * Creates a top-level group with its sub-groups and role mappings, and returns its id.
+   *
+   * @param group the desired group
+   * @return the id of the created group
+   */
   public String createGroup(GroupConfig group) {
     return create(null, realmManager.getGroupsResource()::add, group);
   }
 
-  /** Creates a group with its sub-groups and role mappings below an unmanaged one. */
+  /**
+   * Creates a group with its sub-groups and role mappings below an unmanaged one.
+   *
+   * @param parentGroupId the id of the unmanaged parent group
+   * @param group the desired group
+   * @return the id of the created group
+   */
   public String createSubGroup(String parentGroupId, GroupConfig group) {
     GroupRepresentation parent = getUnmanagedGroup(parentGroupId);
     assertNoManagedAncestor(parent);
@@ -65,6 +81,9 @@ public final class GroupAdministration {
    * Brings the group's name, description, attributes and role mappings to {@code group}. Matched by
    * id, so a new name renames the group and keeps its members. Its sub-groups are left alone, so
    * {@code group} must declare none.
+   *
+   * @param groupId the id of the group to update
+   * @param group the desired group
    */
   public void updateGroup(String groupId, GroupConfig group) {
     Validate.isTrue(
@@ -79,6 +98,9 @@ public final class GroupAdministration {
    * Like {@link #updateGroup}, and also brings the sub-groups at every level to the declared ones:
    * an undeclared sub-group is deleted together with its memberships. Below the group itself,
    * groups are matched by name, so renaming a sub-group recreates it without its members.
+   *
+   * @param groupId the id of the group to update
+   * @param group the desired group
    */
   public void replaceGroupTree(String groupId, GroupConfig group) {
     update(groupId, group, true);
@@ -118,7 +140,11 @@ public final class GroupAdministration {
     }
   }
 
-  /** Deletes the group together with everything below it, including its members' memberships. */
+  /**
+   * Deletes the group together with everything below it, including its members' memberships.
+   *
+   * @param groupId the id of the group to delete
+   */
   public void deleteGroup(String groupId) {
     GroupRepresentation group = getUnmanagedGroup(groupId);
     changes().removed(Target.GROUP, group.getName(), parentPath(group));
@@ -128,6 +154,10 @@ public final class GroupAdministration {
   /**
    * Groups at any level whose attribute {@code key} holds {@code value}: a stable handle for a
    * group whose name may change.
+   *
+   * @param key the attribute key
+   * @param value the attribute value
+   * @return the matching groups
    */
   public List<GroupRepresentation> findGroupsByAttribute(String key, String value) {
     Validate.notBlank(key, "attribute key must not be blank");
@@ -144,7 +174,12 @@ public final class GroupAdministration {
         .toList();
   }
 
-  /** Any group, managed or not. */
+  /**
+   * Any group, managed or not.
+   *
+   * @param groupId the id of the group
+   * @return the group, if it exists
+   */
   public Optional<GroupRepresentation> findGroupById(String groupId) {
     Validate.notBlank(groupId, "group id must not be blank");
     try {
@@ -157,6 +192,9 @@ public final class GroupAdministration {
   /**
    * Any group, managed or not. The path is the group names joined by {@code /} with a leading one,
    * e.g. {@code "/[System] Staff/[System] Editors"}.
+   *
+   * @param path the path of the group
+   * @return the group, if it exists
    */
   public Optional<GroupRepresentation> findGroupByPath(String path) {
     try {
@@ -166,7 +204,12 @@ public final class GroupAdministration {
     }
   }
 
-  /** Any group, managed or not: a membership is a reference, not part of the tree. */
+  /**
+   * Any group, managed or not: a membership is a reference, not part of the tree.
+   *
+   * @param groupId the id of the group
+   * @param userId the id of the user
+   */
   public void addMember(String groupId, String userId) {
     GroupRepresentation group = getGroup(groupId);
     UserResource user = realmManager.getUserResource(userId);
@@ -179,6 +222,12 @@ public final class GroupAdministration {
     user.joinGroup(groupId);
   }
 
+  /**
+   * Removes the user from the group. Both must exist and the group must not be managed.
+   *
+   * @param groupId the id of the group
+   * @param userId the id of the user
+   */
   public void removeMember(String groupId, String userId) {
     GroupRepresentation group = getGroup(groupId);
     UserResource user = realmManager.getUserResource(userId);

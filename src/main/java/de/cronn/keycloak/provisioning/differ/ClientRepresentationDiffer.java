@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import org.keycloak.representations.idm.ClientRepresentation;
 
+/** Diffs clients, matched by client id, and computes the state to write for a changed one. */
 public class ClientRepresentationDiffer extends AbstractDiffer<ClientRepresentation> {
 
   /** Keycloak sets this on every client it creates. */
@@ -111,6 +112,12 @@ public class ClientRepresentationDiffer extends AbstractDiffer<ClientRepresentat
         .toList();
   }
 
+  /**
+   * Creates a differ between the clients on the server and the declared ones.
+   *
+   * @param target the clients currently on the server
+   * @param source the declared clients
+   */
   public ClientRepresentationDiffer(
       List<ClientRepresentation> target, List<ClientRepresentation> source) {
     super(target, source, clientRepresentationUpdater(), ClientRepresentation::getClientId);

@@ -21,22 +21,37 @@ import org.keycloak.representations.idm.ClientRepresentation;
  * Builder#customizer(Consumer)} is applied as a delta and is <em>not</em> reverted when removed —
  * what it changed stays changed, since there is no way to know what Keycloak's value for that field
  * would have been. Set the opposite explicitly to undo one.
+ *
+ * @param client the built-in client to configure
+ * @param enabled whether the client is enabled
+ * @param customizer applied to the client's representation after {@code enabled}; a no-op if {@code
+ *     null}
  */
 public record BuiltInClientConfig(
     KeycloakProvidedClient client, boolean enabled, Consumer<ClientRepresentation> customizer) {
 
+  /**
+   * The configuration of the clients that have a non-trivial default: {@code broker}, {@code
+   * account} and {@code admin-cli}.
+   */
   public static final List<BuiltInClientConfig> BUILT_IN_CLIENT_DEFAULTS =
       List.of(
           defaultBrokerBuilder().build(),
           defaultAccountBuilder().build(),
           defaultAdminCliBuilder().build());
 
+  /** Validates that a client is given and defaults a missing customizer to a no-op. */
   public BuiltInClientConfig {
     Objects.requireNonNull(client, "client must not be null");
     customizer = customizer == null ? clientRepresentation -> {} : customizer;
   }
 
-  /** The declared clients over {@link #BUILT_IN_CLIENT_DEFAULTS}, one entry per client. */
+  /**
+   * The declared clients over {@link #BUILT_IN_CLIENT_DEFAULTS}, one entry per client.
+   *
+   * @param configured the declared client configurations, may be null
+   * @return the merged configurations
+   */
   public static List<BuiltInClientConfig> mergeOverDefaults(List<BuiltInClientConfig> configured) {
     if (configured != null) {
       validate(configured);
@@ -67,11 +82,21 @@ public record BuiltInClientConfig(
     }
   }
 
+  /**
+   * Starts building the configuration of a built-in client.
+   *
+   * @param client the client to configure
+   * @return a new builder, enabled by default
+   */
   public static Builder forClient(KeycloakProvidedClient client) {
     return new Builder(client);
   }
 
-  /** Disabled: it only matters for identity brokering, which most realms do not use. */
+  /**
+   * Disabled: it only matters for identity brokering, which most realms do not use.
+   *
+   * @return a builder for the {@code broker} client
+   */
   public static Builder defaultBrokerBuilder() {
     return forClient(KeycloakProvidedClient.BROKER).enabled(false);
   }
@@ -84,22 +109,34 @@ public record BuiltInClientConfig(
    * KeycloakAdminCliConnectionManager} and relies on {@code admin-cli} as a fallback. Disabling it
    * does not cost you the admin console, which authenticates through {@code
    * security-admin-console}.
+   *
+   * @return a builder for the {@code admin-cli} client
    */
   public static Builder defaultAdminCliBuilder() {
     return forClient(KeycloakProvidedClient.ADMIN_CLI).enabled(false);
   }
 
-  /** The account console needs it enabled, but reaches it through {@code account-console}. */
+  /**
+   * The account console needs it enabled, but reaches it through {@code account-console}.
+   *
+   * @return a builder for the {@code account} client
+   */
   public static Builder defaultAccountBuilder() {
     return forClient(KeycloakProvidedClient.ACCOUNT)
         .customizer(client -> client.setStandardFlowEnabled(false));
   }
 
+  /**
+   * Applies the enabled flag and the customizer to a client.
+   *
+   * @param clientRepresentation the representation to modify
+   */
   public void applyTo(ClientRepresentation clientRepresentation) {
     clientRepresentation.setEnabled(enabled);
     customizer.accept(clientRepresentation);
   }
 
+  /** Builder for {@link BuiltInClientConfig}. */
   public static final class Builder {
 
     private final KeycloakProvidedClient client;
@@ -110,6 +147,12 @@ public record BuiltInClientConfig(
       this.client = Objects.requireNonNull(client, "client must not be null");
     }
 
+    /**
+     * Sets whether the client is enabled; defaults to {@code true}.
+     *
+     * @param enabled whether the client is enabled
+     * @return this builder
+     */
     public Builder enabled(boolean enabled) {
       this.enabled = enabled;
       return this;
@@ -118,12 +161,20 @@ public record BuiltInClientConfig(
     /**
      * Applied after {@link #enabled(boolean)}, so it can override it. Sticky: removing the
      * customizer later does not restore what it changed.
+     *
+     * @param customizer the customizer to apply to the client
+     * @return this builder
      */
     public Builder customizer(Consumer<ClientRepresentation> customizer) {
       this.customizer = Objects.requireNonNull(customizer, "customizer must not be null");
       return this;
     }
 
+    /**
+     * Builds the configuration.
+     *
+     * @return the built-in client configuration
+     */
     public BuiltInClientConfig build() {
       return new BuiltInClientConfig(client, enabled, customizer);
     }
