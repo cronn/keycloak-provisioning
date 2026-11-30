@@ -8,7 +8,13 @@ import java.util.List;
 import java.util.Map;
 import org.keycloak.representations.idm.UserRepresentation;
 
+/** Diffs users, matched by username. */
 public class UserRepresentationDiffer extends AbstractDiffer<UserRepresentation> {
+  /**
+   * Returns the updater that copies the declared user properties from source to target.
+   *
+   * @return the user property updater
+   */
   public static PropertyUpdater<UserRepresentation> updater() {
     return (target, source) -> {
       target.setUsername(source.getUsername());
@@ -27,6 +33,12 @@ public class UserRepresentationDiffer extends AbstractDiffer<UserRepresentation>
     };
   }
 
+  /**
+   * Creates a differ for users.
+   *
+   * @param target the users currently in Keycloak
+   * @param source the declared users
+   */
   public UserRepresentationDiffer(
       List<UserRepresentation> target, List<UserRepresentation> source) {
     super(target, source, updater(), UserRepresentation::getUsername);

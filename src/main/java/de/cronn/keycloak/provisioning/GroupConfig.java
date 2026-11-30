@@ -17,7 +17,10 @@ import org.apache.commons.lang3.Validate;
  *
  * @param name has to carry the group prefix of the {@link ManagedNaming}, at every level
  * @param description {@code null} means none
+ * @param attributes the group's attributes, by key
+ * @param realmRoles names of the realm roles mapped to the group
  * @param clientRoles role names by client id
+ * @param subGroups the sub-groups, each with its full desired state
  */
 public record GroupConfig(
     String name,
@@ -27,6 +30,10 @@ public record GroupConfig(
     Map<String, List<String>> clientRoles,
     List<GroupConfig> subGroups) {
 
+  /**
+   * Validates the group and makes defensive, immutable copies of the collections; {@code null}
+   * collections become empty.
+   */
   public GroupConfig {
     Validate.notBlank(name, "group name must not be blank");
     // Keycloak joins a path with "/" without escaping it, so such a group's path is ambiguous.
@@ -46,10 +53,17 @@ public record GroupConfig(
     return Collections.unmodifiableMap(copy);
   }
 
+  /**
+   * Starts building a group.
+   *
+   * @param name the group name, which must carry the group prefix
+   * @return a new builder
+   */
   public static Builder builder(String name) {
     return new Builder(name);
   }
 
+  /** Builder for {@link GroupConfig}. */
   public static final class Builder {
 
     private final String name;
@@ -63,21 +77,47 @@ public record GroupConfig(
       this.name = name;
     }
 
+    /**
+     * Sets the description.
+     *
+     * @param description the description, or {@code null} for none
+     * @return this builder
+     */
     public Builder description(String description) {
       this.description = description;
       return this;
     }
 
+    /**
+     * Sets an attribute, replacing any earlier one with the same key.
+     *
+     * @param key the attribute key
+     * @param values the attribute values
+     * @return this builder
+     */
     public Builder attribute(String key, String... values) {
       attributes.put(Objects.requireNonNull(key), List.of(values));
       return this;
     }
 
+    /**
+     * Adds realm roles mapped to the group.
+     *
+     * @param roleNames the realm role names
+     * @return this builder
+     */
     public Builder realmRoles(String... roleNames) {
       realmRoles.addAll(List.of(roleNames));
       return this;
     }
 
+    /**
+     * Adds client roles of one client mapped to the group.
+     *
+     * @param clientId the client id
+     * @param roleNames the role names of that client
+     * @return this builder
+     */
     public Builder clientRoles(String clientId, String... roleNames) {
       clientRoles
           .computeIfAbsent(Objects.requireNonNull(clientId), id -> new ArrayList<>())
@@ -85,11 +125,22 @@ public record GroupConfig(
       return this;
     }
 
+    /**
+     * Adds sub-groups.
+     *
+     * @param groups the sub-groups
+     * @return this builder
+     */
     public Builder subGroups(GroupConfig... groups) {
       subGroups.addAll(List.of(groups));
       return this;
     }
 
+    /**
+     * Builds the group.
+     *
+     * @return the group configuration
+     */
     public GroupConfig build() {
       return new GroupConfig(name, description, attributes, realmRoles, clientRoles, subGroups);
     }

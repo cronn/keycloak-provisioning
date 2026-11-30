@@ -28,6 +28,9 @@ public final class ProvisioningClientBootstrapper {
    * Creates (or updates) a confidential client with a service account in the master realm and
    * grants that service account the realm's {@code admin} role so it can be used to authenticate
    * future provisioning runs.
+   *
+   * @param realmManager the manager connected to the master realm
+   * @param provisioningClientConfig the configuration of the client to register
    */
   public static void registerClient(
       RealmManager realmManager, KeycloakProvisioningClientConfig provisioningClientConfig) {

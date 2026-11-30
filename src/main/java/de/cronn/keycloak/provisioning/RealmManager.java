@@ -72,6 +72,7 @@ public class RealmManager {
 
   private static final Logger log = LoggerFactory.getLogger(RealmManager.class);
 
+  /** Name of the realm role that grants administrative access. */
   public static final String ADMIN_REALM_ROLE = "admin";
 
   private static final int USER_PAGE_SIZE = 100;
@@ -79,14 +80,22 @@ public class RealmManager {
   private static final String POST_LOGOUT_REDIRECT_URIS_ATTRIBUTE = "post.logout.redirect.uris";
   private static final String TEMPORARY_ADMIN_ATTRIBUTE = "is_temporary_admin";
 
+  /** The Keycloak admin client this manager acts through. */
   protected final Keycloak keycloak;
+
+  /** The name of the managed realm. */
   protected final String realmName;
+
   private final ManagedNaming clientNaming;
 
   /**
    * Usually obtained via {@link KeycloakConnectionManager#realmManager(String)}, which supplies the
    * naming it was configured with; construct one directly only when managing the {@link Keycloak}
    * connection yourself.
+   *
+   * @param keycloak the connection to Keycloak
+   * @param realmName the name of the managed realm
+   * @param clientNaming the naming of managed objects
    */
   public RealmManager(Keycloak keycloak, String realmName, ManagedNaming clientNaming) {
     this.keycloak = Objects.requireNonNull(keycloak);
@@ -94,6 +103,11 @@ public class RealmManager {
     this.clientNaming = Objects.requireNonNull(clientNaming);
   }
 
+  /**
+   * Returns the name of the managed realm.
+   *
+   * @return the realm name
+   */
   public String getRealmName() {
     return realmName;
   }
@@ -129,6 +143,9 @@ public class RealmManager {
    * to exactly match {@code roleNames}: adds missing ones, removes any composite realm role not
    * listed. {@code roleNames} is treated as the full desired set, the same "declare it all"
    * semantics as {@link MasterRealmConfig#builtInClients()}. Safe to call repeatedly.
+   *
+   * @param roleNames the full desired set of role names
+   * @return the provisioning result
    */
   public ProvisioningResult provisionDefaultRoleComposites(Collection<String> roleNames) {
     Changes changes = changes();
@@ -174,6 +191,9 @@ public class RealmManager {
    * undo what its {@link BuiltInClientConfig.Builder#customizer customizer} changed. Clients this
    * library or a consumer provisioned are out of scope, those belong to {@link
    * #provisionManagedClients(List)}.
+   *
+   * @param builtInClients the declared built-in client configurations
+   * @return the provisioning result
    */
   public ProvisioningResult provisionBuiltInClients(
       Collection<BuiltInClientConfig> builtInClients) {
@@ -214,6 +234,9 @@ public class RealmManager {
    * Creates the realm if it is absent, otherwise applies {@code realmCustomizer} and updates it
    * only when that actually changes something. Safe to call repeatedly: an unchanged realm causes
    * no write at all, which is the common case when provisioning runs on every application start.
+   *
+   * @param realmCustomizer applied to the realm representation
+   * @return the provisioning result
    */
   public ProvisioningResult createOrUpdateRealm(Consumer<RealmRepresentation> realmCustomizer) {
     Changes changes = changes();
@@ -255,6 +278,14 @@ public class RealmManager {
         .collect(StreamUtil.toSingleOptionalElement());
   }
 
+  /**
+   * Provisions the managed clients to exactly match {@code clients}: adds missing ones, updates
+   * existing ones and deletes managed clients no longer listed. Undeclared security flags such as
+   * {@code fullScopeAllowed} default to off.
+   *
+   * @param clients the full desired set of managed clients, each named with the managed prefix
+   * @return the changes made
+   */
   public ProvisioningResult provisionManagedClients(List<ClientRepresentation> clients) {
     clients.forEach(this::assertClientIsManaged);
     clients.forEach(RealmManager::assertClientScopesAreCompletelySpecified);
@@ -330,6 +361,9 @@ public class RealmManager {
    * be deleted. For clients this library creates but does not own the lifecycle of. E.g. the
    * provisioning client itself, which must stay clear of {@link #provisionManagedClients} so a
    * consumer's own provisioning does not delete the identity it is connected as.
+   *
+   * @param client the client to create or update
+   * @return the provisioning result
    */
   public ProvisioningResult createOrUpdateUnmanagedClient(ClientRepresentation client) {
     String clientId = client.getClientId();
@@ -471,6 +505,9 @@ public class RealmManager {
    *
    * <p>A scope's own update ignores its protocol mappers, so those are provisioned separately. A
    * {@code null} mapper list on a scope leaves its mappers alone.
+   *
+   * @param clientScopes the desired managed client scopes
+   * @return the provisioning result
    */
   public ProvisioningResult provisionManagedClientScopes(
       List<ClientScopeRepresentation> clientScopes) {
@@ -561,6 +598,9 @@ public class RealmManager {
    * members lose the membership.
    *
    * <p>The declared realm and client roles are a group's full set of direct role mappings.
+   *
+   * @param groups the desired managed groups
+   * @return the provisioning result
    */
   public ProvisioningResult provisionManagedGroups(List<GroupConfig> groups) {
     Changes changes = changes();
@@ -586,6 +626,9 @@ public class RealmManager {
    * supported, and not in a realm whose password policy forbids reusing one.
    *
    * <p>Usernames and emails have to be lower-case — see {@link UserFields}.
+   *
+   * @param users the desired managed users
+   * @return the provisioning result
    */
   public ProvisioningResult provisionManagedUsers(List<UserRepresentation> users) {
     users.forEach(this::assertUserIsManaged);
@@ -927,10 +970,21 @@ public class RealmManager {
     return clientNaming;
   }
 
+  /**
+   * Returns the Keycloak resource of the managed realm, for anything this class does not cover.
+   *
+   * @return the realm resource
+   */
   public RealmResource getRealmResource() {
     return keycloak.realm(this.realmName);
   }
 
+  /**
+   * Returns the resource of a user.
+   *
+   * @param userId the user's id (not the username)
+   * @return the user resource
+   */
   public UserResource getUserResource(String userId) {
     return getRealmResource().users().get(userId);
   }
@@ -948,6 +1002,12 @@ public class RealmManager {
     return getUserByUsername(username).map(user -> realm.users().get(user.getId()));
   }
 
+  /**
+   * Finds a user by exact username.
+   *
+   * @param username the username
+   * @return the user, or empty if there is none
+   */
   public Optional<UserRepresentation> getUserByUsername(String username) {
     return searchUsersByExactUsername(username).collect(StreamUtil.toSingleOptionalElement());
   }
@@ -968,6 +1028,12 @@ public class RealmManager {
         .toList();
   }
 
+  /**
+   * Finds the users marked as temporary admins, which Keycloak creates from its bootstrap
+   * credentials.
+   *
+   * @return the users carrying the {@code is_temporary_admin} attribute
+   */
   public List<UserRepresentation> getUsersMarkedAsTemporaryAdmin() {
     return getRealmResource().users().searchByAttributes(TEMPORARY_ADMIN_ATTRIBUTE + ":true");
   }
@@ -975,6 +1041,8 @@ public class RealmManager {
   /**
    * Keycloak leaves service accounts out of the user list, so a bootstrap admin client is only
    * reachable through its own attribute.
+   *
+   * @return the clients marked as temporary admin
    */
   public List<ClientRepresentation> getClientsMarkedAsTemporaryAdmin() {
     return getRealmResource().clients().findAll().stream()
@@ -985,10 +1053,22 @@ public class RealmManager {
         .toList();
   }
 
+  /**
+   * Deletes a client.
+   *
+   * @param client the client to delete, identified by its internal id
+   */
   public void deleteClient(ClientRepresentation client) {
     getRealmResource().clients().get(client.getId()).remove();
   }
 
+  /**
+   * Creates a user.
+   *
+   * @param userRepresentation the user to create
+   * @return the id of the created user
+   * @throws KeycloakException if the user already exists or Keycloak rejects it
+   */
   public String createUser(UserRepresentation userRepresentation) {
     return createUser(getRealmResource().users(), userRepresentation);
   }
@@ -1006,12 +1086,24 @@ public class RealmManager {
     }
   }
 
+  /**
+   * Deletes a user.
+   *
+   * @param userId the user's id (not the username)
+   */
   public void deleteUser(String userId) {
     try (Response response = getRealmResource().users().delete(userId)) {
       assertResponseIs204NoContent(response);
     }
   }
 
+  /**
+   * Grants realm roles to a user. Does nothing if {@code realmRoleNames} is empty.
+   *
+   * @param userResource the user's resource
+   * @param realmRoleNames the names of the realm roles to grant
+   * @param username the user's name, for logging
+   */
   public void addRealmRoles(
       UserResource userResource, List<String> realmRoleNames, String username) {
     if (realmRoleNames.isEmpty()) {
@@ -1024,6 +1116,12 @@ public class RealmManager {
     userResource.roles().realmLevel().add(rolesToGrant);
   }
 
+  /**
+   * Returns the realm-level role mappings of a client's service account.
+   *
+   * @param clientId the client id of the client
+   * @return the realm role scope of the service account user
+   */
   public RoleScopeResource getServiceAccountRealmRoleScope(String clientId) {
     return getUserResource(
             getClientByClientId(clientId).orElseThrow().getServiceAccountUser().getId())
@@ -1038,6 +1136,10 @@ public class RealmManager {
         .map(id -> getRealmResource().clients().get(id));
   }
 
+  /**
+   * Refreshes the access token of the connection, for example after it must cover a newly created
+   * realm.
+   */
   public void refreshToken() {
     keycloak.tokenManager().refreshToken();
   }
@@ -1048,6 +1150,9 @@ public class RealmManager {
    * full desired set, the same "declare it all" semantics as {@link
    * MasterRealmConfig#builtInClients()}. Keycloak's own flows are never touched, so only flows
    * created outside this call are at risk of deletion. Safe to call repeatedly.
+   *
+   * @param flows the full desired set of flows
+   * @return the provisioning result
    */
   public ProvisioningResult provisionFlows(List<AuthenticationFlowRepresentation> flows) {
     flows.forEach(RealmManager::assertFlowTypeIsDeclared);
@@ -1118,6 +1223,9 @@ public class RealmManager {
    * <p>Entries are applied in iteration order, and a sub-flow only exists once the entry declaring
    * it has run, so pass an ordered map: with {@link Map#of} the order is unspecified and an entry
    * naming a sub-flow can run first and fail with a 404.
+   *
+   * @param configuredExecutions the desired executions by flow alias
+   * @return the provisioning result
    */
   public ProvisioningResult provisionExecutions(
       Map<String, List<FlowExecution>> configuredExecutions) {
@@ -1268,6 +1376,13 @@ public class RealmManager {
     getRealmResource().flows().updateExecutions(parentFlow, executionUpdate);
   }
 
+  /**
+   * Provisions the realm's user profile to exactly match {@code userProfileConfig}: adds missing
+   * attributes, updates existing ones and removes undeclared ones. Safe to call repeatedly.
+   *
+   * @param userProfileConfig the full desired user profile
+   * @return the changes made
+   */
   public ProvisioningResult provisionUserProfile(UserProfileConfig userProfileConfig) {
     Changes changes = changes();
     UserProfileResource userProfileResource = getRealmResource().users().userProfile();
@@ -1348,6 +1463,11 @@ public class RealmManager {
         .collect(Collectors.toSet());
   }
 
+  /**
+   * Returns the manager for the realm's required actions and flows.
+   *
+   * @return a manager for this realm
+   */
   public AuthenticationManagementManager getAuthenticationManagementManager() {
     return new AuthenticationManagementManager(getRealmResource());
   }

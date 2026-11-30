@@ -6,16 +6,25 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.keycloak.representations.idm.RealmRepresentation;
 
+/** Browser security headers of a realm, keyed by the names Keycloak uses. */
 public enum SecurityHeader {
+  /** The {@code Content-Security-Policy} header. */
   CONTENT_SECURITY_POLICY("contentSecurityPolicy"),
+  /** The {@code Content-Security-Policy-Report-Only} header. */
   CONTENT_SECURITY_POLICY_REPORT_ONLY("contentSecurityPolicyReportOnly"),
+  /** The {@code Referrer-Policy} header. */
   REFERRER_POLICY("referrerPolicy"),
+  /** The {@code Strict-Transport-Security} header. */
   STRICT_TRANSPORT_SECURITY("strictTransportSecurity"),
+  /** The {@code X-Content-Type-Options} header. */
   X_CONTENT_TYPE_OPTIONS("xContentTypeOptions"),
+  /** The {@code X-Frame-Options} header. */
   X_FRAME_OPTIONS("xFrameOptions"),
+  /** The {@code X-Robots-Tag} header. */
   X_ROBOTS_TAG("xRobotsTag"),
   ;
 
+  /** The values applied to headers that are not declared. */
   public static final Map<SecurityHeader, String> DEFAULT_VALUES =
       Map.of(
           CONTENT_SECURITY_POLICY,
@@ -27,6 +36,11 @@ public enum SecurityHeader {
           X_FRAME_OPTIONS, "SAMEORIGIN",
           X_ROBOTS_TAG, "none");
 
+  /**
+   * Creates a constant.
+   *
+   * @param keycloakName the key Keycloak uses in the realm's browser security headers
+   */
   SecurityHeader(String keycloakName) {
     this.keycloakName = keycloakName;
   }
@@ -36,6 +50,9 @@ public enum SecurityHeader {
   /**
    * Every header gets a value, so one that is no longer declared returns to its default rather than
    * keeping whatever it was last set to.
+   *
+   * @param declared the declared headers, may be {@code null}
+   * @return an unmodifiable map with a value for every header
    */
   public static Map<SecurityHeader, String> mergeOverDefaults(
       Map<SecurityHeader, String> declared) {
@@ -46,7 +63,12 @@ public enum SecurityHeader {
     return Collections.unmodifiableMap(merged);
   }
 
-  /** Writes {@code headers} into the representation, leaving any other header Keycloak set. */
+  /**
+   * Writes {@code headers} into the representation, leaving any other header Keycloak set.
+   *
+   * @param realmRepresentation the representation to modify
+   * @param headers the headers to write
+   */
   public static void applyTo(
       RealmRepresentation realmRepresentation, Map<SecurityHeader, String> headers) {
     Map<String, String> current = realmRepresentation.getBrowserSecurityHeaders();
@@ -58,6 +80,11 @@ public enum SecurityHeader {
     realmRepresentation.setBrowserSecurityHeaders(browserSecurityHeaders);
   }
 
+  /**
+   * Returns the key Keycloak uses in the realm's browser security headers.
+   *
+   * @return the Keycloak name
+   */
   public String getKeycloakName() {
     return keycloakName;
   }

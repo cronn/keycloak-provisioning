@@ -3,6 +3,7 @@ package de.cronn.keycloak.provisioning.differ;
 import java.util.List;
 import org.keycloak.representations.idm.AuthenticationExecutionInfoRepresentation;
 
+/** Diffs the executions of an authentication flow and computes the state to write for changes. */
 public class AuthenticationExecutionRepresentationDiffer
     extends AbstractDiffer<AuthenticationExecutionInfoRepresentation> {
 
@@ -39,6 +40,9 @@ public class AuthenticationExecutionRepresentationDiffer
    *
    * <p>The position deliberately is not: an execution that moved is the same execution, and
    * including its index would make every reorder a delete plus an add.
+   *
+   * @param execution the execution to identify
+   * @return an identifier made of the execution kind and its name
    */
   public static String id(AuthenticationExecutionInfoRepresentation execution) {
     return execution.getAuthenticationFlow() == Boolean.TRUE
@@ -46,6 +50,12 @@ public class AuthenticationExecutionRepresentationDiffer
         : "authenticator " + execution.getProviderId();
   }
 
+  /**
+   * Creates a differ between the executions on the server and the declared ones.
+   *
+   * @param target the executions currently on the server
+   * @param source the declared executions
+   */
   public AuthenticationExecutionRepresentationDiffer(
       List<AuthenticationExecutionInfoRepresentation> target,
       List<AuthenticationExecutionInfoRepresentation> source) {

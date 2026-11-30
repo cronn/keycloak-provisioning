@@ -30,11 +30,21 @@ public final class ClientAdministration {
 
   private final RealmManager realmManager;
 
+  /**
+   * Creates the administration on top of a realm manager.
+   *
+   * @param realmManager the manager of the realm to write to
+   */
   public ClientAdministration(RealmManager realmManager) {
     this.realmManager = Objects.requireNonNull(realmManager);
   }
 
-  /** Returns the new client's id, Keycloak's internal one rather than its {@code clientId}. */
+  /**
+   * Returns the new client's id, Keycloak's internal one rather than its {@code clientId}.
+   *
+   * @param client the client to create
+   * @return the id of the created client
+   */
   public String createClient(ClientRepresentation client) {
     requireWritable(client.getClientId());
     if (find(client.getClientId()).isPresent()) {
@@ -43,18 +53,32 @@ public final class ClientAdministration {
     return realmManager.createUnmanagedClient(client);
   }
 
-  /** Matched by {@code clientId}, with the same full-desired-state semantics as provisioning. */
+  /**
+   * Matched by {@code clientId}, with the same full-desired-state semantics as provisioning.
+   *
+   * @param client the desired state of the client
+   */
   public void updateClient(ClientRepresentation client) {
     getWritable(client.getClientId());
     realmManager.createOrUpdateUnmanagedClient(client);
   }
 
-  /** Any client, managed or not, Keycloak's own included. */
+  /**
+   * Any client, managed or not, Keycloak's own included.
+   *
+   * @param clientId the client id to look up
+   * @return the client, or empty if there is none
+   */
   public Optional<ClientRepresentation> findClientByClientId(String clientId) {
     Validate.notBlank(clientId, "clientId must not be blank");
     return find(clientId);
   }
 
+  /**
+   * Deletes the client with the given client id. Fails if it does not exist or is managed.
+   *
+   * @param clientId the client id of the client to delete
+   */
   public void deleteClient(String clientId) {
     ClientRepresentation existing = getWritable(clientId);
     new Changes(log, realmManager.getRealmName()).removed(Target.CLIENT, clientId);

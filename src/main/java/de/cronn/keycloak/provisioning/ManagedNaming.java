@@ -23,10 +23,19 @@ import org.keycloak.representations.idm.UserRepresentation;
  */
 public final class ManagedNaming {
 
+  /** Prefix of managed clients in the {@link #standard()} naming. */
   public static final String STANDARD_CLIENT_PREFIX = "system-";
+
+  /** Prefix of managed groups in the {@link #standard()} naming. */
   public static final String STANDARD_GROUP_PREFIX = "[System] ";
+
+  /** Prefix of managed roles in the {@link #standard()} naming. */
   public static final String STANDARD_ROLE_PREFIX = "system-";
+
+  /** Prefix of managed client scopes in the {@link #standard()} naming. */
   public static final String STANDARD_CLIENT_SCOPE_PREFIX = "system-";
+
+  /** Prefix of managed users in the {@link #standard()} naming. */
   public static final String STANDARD_USER_PREFIX = "system-";
 
   private final String clientPrefix;
@@ -58,6 +67,11 @@ public final class ManagedNaming {
     this.provisioningClientId = provisioningClientId;
   }
 
+  /**
+   * Returns the naming with the standard prefixes.
+   *
+   * @return the standard naming
+   */
   public static ManagedNaming standard() {
     return new ManagedNaming(
         STANDARD_CLIENT_PREFIX,
@@ -71,6 +85,13 @@ public final class ManagedNaming {
   /**
    * Every prefix has to be given: group names are shown to people in the admin console, so reusing
    * a technical client prefix there produces names nobody wants to read.
+   *
+   * @param clientPrefix the prefix of managed clients
+   * @param groupPrefix the prefix of managed groups
+   * @param rolePrefix the prefix of managed roles
+   * @param clientScopePrefix the prefix of managed client scopes
+   * @param userPrefix the prefix of managed users
+   * @return the naming
    */
   public static ManagedNaming custom(
       String clientPrefix,
@@ -86,6 +107,9 @@ public final class ManagedNaming {
    * The same naming, with the provisioning client held outside the fence. A consumer whose own
    * convention already puts that client inside the managed namespace would otherwise have the
    * library delete the identity it is connected as on the first run that does not redeclare it.
+   *
+   * @param provisioningClientId the {@code clientId} of the provisioning client
+   * @return the naming excluding that client from the fence
    */
   public ManagedNaming withProvisioningClient(String provisioningClientId) {
     return new ManagedNaming(
@@ -97,22 +121,57 @@ public final class ManagedNaming {
         Validate.notBlank(provisioningClientId, "provisioning client id must not be blank"));
   }
 
+  /**
+   * Builds the managed name of a client.
+   *
+   * @param clientId the client id without the managed prefix
+   * @return the unprefixed and prefixed name
+   * @throws IllegalArgumentException if the id is blank or already carries the prefix
+   */
   public ManagedName clientId(String clientId) {
     return name(ManagedEntity.CLIENT, clientId);
   }
 
+  /**
+   * Builds the managed name of a group.
+   *
+   * @param groupName the group name without the managed prefix
+   * @return the unprefixed and prefixed name
+   * @throws IllegalArgumentException if the name is blank or already carries the prefix
+   */
   public ManagedName groupName(String groupName) {
     return name(ManagedEntity.GROUP, groupName);
   }
 
+  /**
+   * Builds the managed name of a role.
+   *
+   * @param roleName the role name without the managed prefix
+   * @return the unprefixed and prefixed name
+   * @throws IllegalArgumentException if the name is blank or already carries the prefix
+   */
   public ManagedName roleName(String roleName) {
     return name(ManagedEntity.ROLE, roleName);
   }
 
+  /**
+   * Builds the managed name of a client scope.
+   *
+   * @param clientScopeName the scope name without the managed prefix
+   * @return the unprefixed and prefixed name
+   * @throws IllegalArgumentException if the name is blank or already carries the prefix
+   */
   public ManagedName clientScopeName(String clientScopeName) {
     return name(ManagedEntity.CLIENT_SCOPE, clientScopeName);
   }
 
+  /**
+   * Builds the managed name of a user.
+   *
+   * @param username the username without the managed prefix
+   * @return the unprefixed and prefixed name
+   * @throws IllegalArgumentException if the name is blank or already carries the prefix
+   */
   public ManagedName username(String username) {
     return name(ManagedEntity.USER, username);
   }
@@ -121,28 +180,61 @@ public final class ManagedNaming {
    * Whether the client is one this library provisions, i.e. whether the provisioning may delete it.
    * Takes the representation rather than a string because a client is fenced by its {@code
    * clientId}, while {@code getName()} is a display name that must not be used here.
+   *
+   * @param client the client, fenced by its {@code clientId}
+   * @return {@code true} if the client is managed
    */
   public boolean isManaged(ClientRepresentation client) {
     return isManaged(ManagedEntity.CLIENT, client.getClientId());
   }
 
+  /**
+   * Whether the group is one this library provisions.
+   *
+   * @param group the group, fenced by its name
+   * @return {@code true} if the group is managed
+   */
   public boolean isManaged(GroupRepresentation group) {
     return isManaged(ManagedEntity.GROUP, group.getName());
   }
 
+  /**
+   * Whether the role is one this library provisions.
+   *
+   * @param role the role, fenced by its name
+   * @return {@code true} if the role is managed
+   */
   public boolean isManaged(RoleRepresentation role) {
     return isManaged(ManagedEntity.ROLE, role.getName());
   }
 
+  /**
+   * Whether the client scope is one this library provisions.
+   *
+   * @param clientScope the client scope, fenced by its name
+   * @return {@code true} if the client scope is managed
+   */
   public boolean isManaged(ClientScopeRepresentation clientScope) {
     return isManaged(ManagedEntity.CLIENT_SCOPE, clientScope.getName());
   }
 
+  /**
+   * Whether the user is one this library provisions.
+   *
+   * @param user the user, fenced by its username
+   * @return {@code true} if the user is managed
+   */
   public boolean isManaged(UserRepresentation user) {
     return isManaged(ManagedEntity.USER, user.getUsername());
   }
 
-  /** For the cases where only the name is at hand; prefer the representation overloads. */
+  /**
+   * For the cases where only the name is at hand; prefer the representation overloads.
+   *
+   * @param entity the kind of object
+   * @param name the name of the object
+   * @return {@code true} if the object is managed
+   */
   public boolean isManaged(ManagedEntity entity, String name) {
     Objects.requireNonNull(name);
     if (entity == ManagedEntity.CLIENT && name.equals(provisioningClientId)) {
@@ -155,6 +247,12 @@ public final class ManagedNaming {
     return clientId.equals(provisioningClientId);
   }
 
+  /**
+   * Returns the prefix of managed objects of a kind.
+   *
+   * @param entity the kind of object
+   * @return the prefix
+   */
   public String prefix(ManagedEntity entity) {
     return switch (entity) {
       case CLIENT -> clientPrefix;
@@ -178,10 +276,15 @@ public final class ManagedNaming {
 
   /** The kinds of object this library fences by name. */
   public enum ManagedEntity {
+    /** A client, fenced by its client id. */
     CLIENT,
+    /** A group, fenced by its name. */
     GROUP,
+    /** A role, fenced by its name. */
     ROLE,
+    /** A client scope, fenced by its name. */
     CLIENT_SCOPE,
+    /** A user, fenced by its username. */
     USER
   }
 }

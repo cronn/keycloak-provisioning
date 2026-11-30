@@ -106,8 +106,9 @@ tasks.jacocoTestReport {
 
 tasks.javadoc {
     (options as StandardJavadocDocletOptions).apply {
-        // Don't fail on undocumented members; still check the comments that do exist.
-        addBooleanOption("Xdoclint:all,-missing", true)
+        // Fail the build on any Javadoc warning, e.g. a missing comment.
+        addBooleanOption("Werror", true)
+
         links(
             "https://docs.oracle.com/en/java/javase/21/docs/api/",
             // Keycloak only publishes the latest Javadoc under a stable URL.

@@ -10,13 +10,25 @@ import org.keycloak.representations.idm.RealmRepresentation;
 /** How long a realm keeps its login and admin events; {@link Duration#ZERO} keeps them forever. */
 public final class EventRetention {
 
+  /** Default retention of login events. */
   public static final Duration DEFAULT_EVENTS_EXPIRATION = Duration.ofDays(90);
+
+  /** Default retention of admin events. */
   public static final Duration DEFAULT_ADMIN_EVENTS_EXPIRATION = Duration.ofDays(7);
 
   private static final String ADMIN_EVENTS_EXPIRATION = "adminEventsExpiration";
 
   private EventRetention() {}
 
+  /**
+   * Sets the event retention on the realm representation.
+   *
+   * @param realm the realm to modify
+   * @param eventsExpiration how long login events are kept; {@link Duration#ZERO} keeps them
+   *     forever
+   * @param adminEventsExpiration how long admin events are kept; {@link Duration#ZERO} keeps them
+   *     forever
+   */
   public static void applyTo(
       RealmRepresentation realm, Duration eventsExpiration, Duration adminEventsExpiration) {
     // Keycloak stores 0 as no expiry and returns it as null.

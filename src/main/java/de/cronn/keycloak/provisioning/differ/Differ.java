@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/** Renders line-based diffs of JSON text, masking sensitive values. */
 public final class Differ {
 
   /**
@@ -26,6 +27,13 @@ public final class Differ {
     throw new IllegalStateException("Utility class");
   }
 
+  /**
+   * Computes a line-based diff, with sensitive JSON values masked.
+   *
+   * @param oldString the previous text
+   * @param newString the new text
+   * @return the changed lines, prefixed with {@code -} (old) or {@code +} (new)
+   */
   public static String calculateMultilineDiff(String oldString, String newString) {
     List<String> oldLines = splitLines(oldString);
     List<String> newLines = splitLines(newString);

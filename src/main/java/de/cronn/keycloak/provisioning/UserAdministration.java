@@ -33,11 +33,21 @@ public final class UserAdministration {
 
   private final RealmManager realmManager;
 
+  /**
+   * Creates the administration on top of a realm manager.
+   *
+   * @param realmManager the manager of the realm to write to
+   */
   public UserAdministration(RealmManager realmManager) {
     this.realmManager = Objects.requireNonNull(realmManager);
   }
 
-  /** Returns the new user's id. A declared password is set on creation. */
+  /**
+   * Returns the new user's id. A declared password is set on creation.
+   *
+   * @param user the desired user
+   * @return the id of the created user
+   */
   public String createUser(UserRepresentation user) {
     requireValid(user);
     UserFields.requireOnlyPasswordsDeclared(user);
@@ -59,6 +69,9 @@ public final class UserAdministration {
    * gets the value of a newly created user, so an undeclared {@code enabled} disables the account.
    * Matched by id, so a new username renames the user, if the realm allows editing usernames.
    * Passwords are set with {@link #resetPassword}.
+   *
+   * @param userId the id of the user to update
+   * @param user the full desired state of the user
    */
   public void updateUser(String userId, UserRepresentation user) {
     requireValid(user);
@@ -83,19 +96,35 @@ public final class UserAdministration {
             });
   }
 
-  /** Any user, managed or not. */
+  /**
+   * Any user, managed or not.
+   *
+   * @param username the username
+   * @return the user, if it exists
+   */
   public Optional<UserRepresentation> findUserByUsername(String username) {
     Validate.notBlank(username, "username must not be blank");
     return realmManager.getUserByUsername(username);
   }
 
+  /**
+   * Deletes the user with the given id. Fails if the user does not exist or is managed.
+   *
+   * @param userId the id of the user to delete
+   */
   public void deleteUser(String userId) {
     UserRepresentation user = getChangeableUser(userId);
     changes().removed(Target.USER, user.getUsername());
     realmManager.deleteUser(userId);
   }
 
-  /** A temporary password has to be changed on the next login. */
+  /**
+   * A temporary password has to be changed on the next login.
+   *
+   * @param userId the id of the user
+   * @param password the new password
+   * @param temporary whether the user has to change it on the next login
+   */
   public void resetPassword(String userId, String password, boolean temporary) {
     Validate.notEmpty(password, "password must not be empty");
     UserRepresentation user = getChangeableUser(userId);

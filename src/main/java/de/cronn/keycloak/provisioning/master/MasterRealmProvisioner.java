@@ -38,6 +38,13 @@ public class MasterRealmProvisioner {
   private final MasterRealmConfig config;
   private final RealmManager realmManager;
 
+  /**
+   * Creates a provisioner for the master realm.
+   *
+   * @param realmManager the manager of the master realm
+   * @param config the master realm settings
+   * @throws IllegalArgumentException if the manager does not target the master realm
+   */
   public MasterRealmProvisioner(RealmManager realmManager, MasterRealmConfig config) {
     this.realmManager = Objects.requireNonNull(realmManager);
     assertTargetRealmMaster(realmManager);
@@ -52,7 +59,11 @@ public class MasterRealmProvisioner {
             .formatted(realmName));
   }
 
-  /** Runs all provisioning steps against the master realm, using the given config. */
+  /**
+   * Runs all provisioning steps against the master realm, using the given config.
+   *
+   * @return the combined result of all steps
+   */
   public ProvisioningResult provision() {
     ProvisioningResult result =
         configureRealm()
@@ -66,7 +77,11 @@ public class MasterRealmProvisioner {
     return result.plus(changes.result());
   }
 
-  /** The master {@link RealmManager}, for anything beyond what this class covers. */
+  /**
+   * The master {@link RealmManager}, for anything beyond what this class covers.
+   *
+   * @return the realm manager
+   */
   public RealmManager getRealmManager() {
     return realmManager;
   }

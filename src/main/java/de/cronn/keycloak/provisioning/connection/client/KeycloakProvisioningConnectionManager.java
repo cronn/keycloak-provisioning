@@ -8,20 +8,42 @@ import org.keycloak.OAuth2Constants;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.common.crypto.CryptoIntegration;
 
+/** Connection to Keycloak that authenticates as the provisioning client. */
 public final class KeycloakProvisioningConnectionManager extends KeycloakConnectionManager {
 
   private final Keycloak keycloak;
 
+  /**
+   * Connects as the provisioning client, with standard naming of managed objects.
+   *
+   * @param serverUrl the base URL of the Keycloak server
+   * @param config the credentials to connect with
+   */
   public KeycloakProvisioningConnectionManager(
       String serverUrl, KeycloakProvisioningClientConfig config) {
     this(serverUrl, config, ManagedNaming.standard());
   }
 
+  /**
+   * Connects as the provisioning client, with the given naming of managed objects.
+   *
+   * @param serverUrl the base URL of the Keycloak server
+   * @param config the credentials to connect with
+   * @param clientNaming the naming of the objects this library manages
+   */
   public KeycloakProvisioningConnectionManager(
       String serverUrl, KeycloakProvisioningClientConfig config, ManagedNaming clientNaming) {
     this(serverUrl, config, clientNaming, httpClient -> {});
   }
 
+  /**
+   * Connects as the provisioning client, letting the caller customize the HTTP client.
+   *
+   * @param serverUrl the base URL of the Keycloak server
+   * @param config the credentials to connect with
+   * @param clientNaming the naming of the objects this library manages
+   * @param httpClientCustomizer customizes the RESTEasy client builder before it is built
+   */
   public KeycloakProvisioningConnectionManager(
       String serverUrl,
       KeycloakProvisioningClientConfig config,
@@ -44,11 +66,13 @@ public final class KeycloakProvisioningConnectionManager extends KeycloakConnect
     connect();
   }
 
+  /** Returns the connected Keycloak admin client. */
   @Override
   public Keycloak getKeycloakClient() {
     return keycloak;
   }
 
+  /** Closes the underlying Keycloak admin client. */
   @Override
   public void close() {
     this.keycloak.close();

@@ -29,10 +29,21 @@ public class AuthenticationManagementManager {
 
   private final RealmResource realm;
 
+  /**
+   * Creates a manager for the given realm.
+   *
+   * @param realm the realm whose required actions are configured
+   */
   public AuthenticationManagementManager(RealmResource realm) {
     this.realm = Objects.requireNonNull(realm);
   }
 
+  /**
+   * Registers and updates the declared required actions.
+   *
+   * @param config the declared required actions
+   * @return the changes made, or none if nothing is declared
+   */
   public ProvisioningResult provisionRequiredActions(AuthenticationManagementConfig config) {
     AuthenticationManagementResource authentication = realm.flows();
 

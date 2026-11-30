@@ -25,11 +25,21 @@ public final class ClientScopeAdministration {
 
   private final RealmManager realmManager;
 
+  /**
+   * Creates the administration on top of a realm manager.
+   *
+   * @param realmManager the manager of the realm to write to
+   */
   public ClientScopeAdministration(RealmManager realmManager) {
     this.realmManager = Objects.requireNonNull(realmManager);
   }
 
-  /** Returns the new scope's id. */
+  /**
+   * Returns the new scope's id.
+   *
+   * @param clientScope the client scope to create
+   * @return the id of the created client scope
+   */
   public String createClientScope(ClientScopeRepresentation clientScope) {
     requireWritable(clientScope.getName());
     if (find(clientScope.getName()).isPresent()) {
@@ -38,13 +48,21 @@ public final class ClientScopeAdministration {
     return realmManager.createUnmanagedClientScope(clientScope);
   }
 
-  /** Matched by name, with the same full-desired-state semantics as provisioning. */
+  /**
+   * Matched by name, with the same full-desired-state semantics as provisioning.
+   *
+   * @param clientScope the desired state of the client scope
+   */
   public void updateClientScope(ClientScopeRepresentation clientScope) {
     getWritable(clientScope.getName());
     realmManager.createOrUpdateUnmanagedClientScope(clientScope);
   }
 
-  /** Keycloak also removes the scope from every client it is assigned to. */
+  /**
+   * Keycloak also removes the scope from every client it is assigned to.
+   *
+   * @param name the name of the client scope to delete
+   */
   public void deleteClientScope(String name) {
     ClientScopeRepresentation existing = getWritable(name);
     new Changes(log, realmManager.getRealmName()).removed(Target.CLIENT_SCOPE, name);

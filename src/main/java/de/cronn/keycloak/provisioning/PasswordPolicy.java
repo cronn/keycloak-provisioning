@@ -2,6 +2,7 @@ package de.cronn.keycloak.provisioning;
 
 import java.util.List;
 
+/** Password policy applied to realms that do not declare one. */
 public final class PasswordPolicy {
 
   /** Keycloak ships no policy at all, so a realm without one accepts a single character. */
