@@ -603,6 +603,10 @@ public class RealmManager {
    * {@code offline_access}, every role of {@code realm-management} or {@code uma_protection} of a
    * managed client. That holds for composites as well as for the roles of managed users, groups and
    * role scopes. Any other role could be deleted or renamed on demand or by hand.
+   *
+   * @param realmRoles the desired managed realm roles
+   * @param clientRoles the desired managed roles of each managed client, by client id
+   * @return the provisioning result
    */
   public ProvisioningResult provisionManagedRoles(
       List<RoleConfig> realmRoles, Map<String, List<RoleConfig>> clientRoles) {
@@ -640,6 +644,9 @@ public class RealmManager {
    * The declared roles are a client's full set, and a managed client not in the list gets none. A
    * composite brings everything it includes along. The roles have to be managed or Keycloak's own,
    * see {@link #provisionManagedRoles}. Provision the clients and the roles first.
+   *
+   * @param scopes the desired role scopes of the managed clients
+   * @return the provisioning result
    */
   public ProvisioningResult provisionManagedClientRoleScopes(List<RoleScopeConfig> scopes) {
     return new RoleScopeProvisioning(this, changes()).provision(scopes);

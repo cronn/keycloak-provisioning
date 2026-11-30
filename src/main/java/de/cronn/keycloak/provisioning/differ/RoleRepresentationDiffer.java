@@ -12,6 +12,11 @@ import org.keycloak.representations.idm.RoleRepresentation;
  */
 public class RoleRepresentationDiffer extends AbstractDiffer<RoleRepresentation> {
 
+  /**
+   * Returns the updater that copies the declared role properties from source to target.
+   *
+   * @return the role property updater
+   */
   public static PropertyUpdater<RoleRepresentation> updater() {
     return (target, source) -> {
       target.setName(source.getName());
@@ -24,6 +29,12 @@ public class RoleRepresentationDiffer extends AbstractDiffer<RoleRepresentation>
     };
   }
 
+  /**
+   * Creates a differ for the roles of one container, matched by name.
+   *
+   * @param target the roles currently in Keycloak
+   * @param source the declared roles
+   */
   public RoleRepresentationDiffer(
       List<RoleRepresentation> target, List<RoleRepresentation> source) {
     super(target, source, updater(), RoleRepresentation::getName);
