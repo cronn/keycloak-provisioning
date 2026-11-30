@@ -104,6 +104,19 @@ tasks.jacocoTestReport {
     dependsOn(tasks.test)
 }
 
+tasks.javadoc {
+    (options as StandardJavadocDocletOptions).apply {
+        // Don't fail on undocumented members; still check the comments that do exist.
+        addBooleanOption("Xdoclint:all,-missing", true)
+        links(
+            "https://docs.oracle.com/en/java/javase/21/docs/api/",
+            // Keycloak only publishes the latest Javadoc under a stable URL.
+            "https://www.keycloak.org/docs-api/latest/javadocs/",
+            "https://javadoc.io/doc/com.fasterxml.jackson.core/jackson-databind/latest/",
+        )
+    }
+}
+
 val sourcesJar by tasks.registering(Jar::class) {
     archiveClassifier = "sources"
     from(sourceSets["main"].allSource)
