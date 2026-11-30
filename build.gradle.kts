@@ -112,7 +112,6 @@ tasks.javadoc {
             "https://docs.oracle.com/en/java/javase/21/docs/api/",
             // Keycloak only publishes the latest Javadoc under a stable URL.
             "https://www.keycloak.org/docs-api/latest/javadocs/",
-            "https://javadoc.io/doc/com.fasterxml.jackson.core/jackson-databind/latest/",
         )
     }
 }
