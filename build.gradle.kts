@@ -2,13 +2,6 @@ buildscript {
     repositories {
         mavenCentral()
     }
-    configurations.classpath {
-        resolutionStrategy {
-            // JGit 7 (pulled in by Spotless) removed GpgObjectSigner, which JReleaser still needs:
-            // https://github.com/jreleaser/jreleaser/issues/1643
-            force("org.eclipse.jgit:org.eclipse.jgit:6.10.0.202406032230-r")
-        }
-    }
     dependencyLocking {
         lockAllConfigurations()
     }
@@ -20,7 +13,6 @@ plugins {
     jacoco
     `maven-publish`
     signing
-    id("org.jreleaser") version "latest.release"
     id("com.diffplug.spotless") version "latest.release"
 }
 
@@ -176,12 +168,6 @@ publishing {
             }
         }
     }
-    repositories {
-        maven {
-            name = "staging"
-            url = uri(layout.buildDirectory.dir("staging-deploy"))
-        }
-    }
 }
 
 signing {
@@ -196,29 +182,6 @@ tasks.withType<Sign> {
 tasks.wrapper {
     gradleVersion = "9.8.1"
     distributionType = Wrapper.DistributionType.ALL
-}
-
-jreleaser {
-    signing {
-        setActive("NEVER")
-    }
-    deploy {
-        maven {
-            mavenCentral {
-                create("sonatype") {
-                    setActive("RELEASE")
-                    sign = false
-                    url = "https://central.sonatype.com/api/v1/publisher"
-                    stagingRepository(
-                        layout.buildDirectory
-                            .dir("staging-deploy")
-                            .get()
-                            .asFile.path,
-                    )
-                }
-            }
-        }
-    }
 }
 
 spotless {
