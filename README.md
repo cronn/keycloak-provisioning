@@ -27,7 +27,7 @@ Add the following dependency to your project:
 
 Gradle:
 ```groovy
-implementation "de.cronn:keycloak-provisioning:{version}"
+implementation "de.cronn:keycloak-provisioning:0.3.0"
 ```
 
 Maven:
@@ -35,7 +35,7 @@ Maven:
 <dependency>
     <groupId>de.cronn</groupId>
     <artifactId>keycloak-provisioning</artifactId>
-    <version>{version}</version>
+    <version>0.3.0</version>
 </dependency>
 ```
 
@@ -783,7 +783,7 @@ lock down what your provisioning code actually produces and catch unintended cha
 
 Gradle:
 ```groovy
-testImplementation testFixtures("de.cronn:keycloak-provisioning:{version}")
+testImplementation testFixtures("de.cronn:keycloak-provisioning:0.3.0")
 ```
 
 ```java
