@@ -5,6 +5,12 @@ All notable changes to this library are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- **DPoP works without an extra crypto provider.** The library now ships a minimal Keycloak crypto
+  provider backed by the JDK. Consumers can drop `keycloak-crypto-default`, which pulls in
+  `keycloak-core` and its conflicting copies of the admin client's model classes.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added

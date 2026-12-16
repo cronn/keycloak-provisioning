@@ -153,10 +153,12 @@ KeycloakProvisioningClientConfig.builder("keycloak-provisioning", clientSecret)
     .build();
 ```
 
-DPoP needs a crypto provider on the runtime classpath to generate its key pair, which the admin
-client does not bring on its own — add `org.keycloak:keycloak-crypto-default` (or an equivalent,
-such as a FIPS provider) as a runtime dependency when you enable it
-([keycloak/keycloak#27916](https://github.com/keycloak/keycloak/issues/27916)).
+DPoP needs a Keycloak crypto provider to generate its key pair, which the admin client does not
+bring on its own ([keycloak/keycloak#27916](https://github.com/keycloak/keycloak/issues/27916)).
+This library ships a minimal provider backed by the JDK, so no extra dependency is needed. Avoid adding
+`org.keycloak:keycloak-crypto-default` for this purpose: it pulls in `keycloak-core`, whose copies
+of the admin client's model classes differ from the admin client's classes of the same name. If you
+bring a provider anyway, such as a FIPS one, Keycloak prefers it over the bundled one.
 
 ### 🌐 Customizing the HTTP client
 
