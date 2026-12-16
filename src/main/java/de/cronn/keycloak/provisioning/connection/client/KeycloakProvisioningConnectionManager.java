@@ -51,9 +51,8 @@ public final class KeycloakProvisioningConnectionManager extends KeycloakConnect
       Consumer<ResteasyClientBuilder> httpClientCustomizer) {
     super(clientNaming.withProvisioningClient(config.clientId()));
     if (config.useDPoP()) {
-      // The DPoP proof needs a key pair, generated through a crypto provider that a plain JVM does
-      // not have; a consumer that enables DPoP must put one (e.g. keycloak-crypto-default) on its
-      // runtime classpath. See https://github.com/keycloak/keycloak/issues/27916.
+      // Loads JdkCryptoProvider, unless the consumer brings a preferred provider.
+      // See https://github.com/keycloak/keycloak/issues/27916.
       CryptoIntegration.init(KeycloakProvisioningConnectionManager.class.getClassLoader());
     }
     this.keycloak =
